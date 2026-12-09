@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1d1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Paigaldus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>LukuExpert paigaldusplaan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d1d1f;background:#f3f3f1}
+.wrap{max-width:2200px;margin:0 auto;padding:8px 10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+h1{font-size:16px;margin:0 8px 0 0}
+.btns{display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;border:1px solid #c9c9c4;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{background:#f0f0ec}
+button.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.stat{color:#555}
+.main{display:flex;gap:8px;align-items:flex-start}
+.planbox{position:relative;flex:1;min-width:0;background:#fff;border:1px solid #ddd;border-radius:8px;height:calc(100vh - 92px);overflow:auto}
+.plan{position:relative;transform-origin:0 0}
+.plan img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+svg.lines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.anc{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#d00;pointer-events:none}
+.mk{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:5px;font-weight:700;color:#fff;cursor:pointer;border:1.5px solid rgba(0,0,0,.55);white-space:nowrap;padding:0 3px;transform:translate(-50%,-50%)}
+.mk.s0{background:#d32f2f}.mk.s1{background:#f9a825;color:#222}.mk.s2{background:#2e7d32}
+.mk.p1{box-shadow:0 0 0 4px #FFE600}
+.mk.diff{outline:3px solid #8e24aa;outline-offset:1px}
+.mk.sel{z-index:5;transform:translate(-50%,-50%) scale(1.25)}
+.mk.approx{border-style:dashed}
+.zoom{position:sticky;top:6px;left:6px;z-index:20;display:inline-flex;gap:3px;margin:6px;float:left}
+.zoom button{width:30px;padding:3px 0;font-weight:700;background:rgba(255,255,255,.95)}
+.side{width:230px;flex:none;font-size:12px;background:#fff;border:1px solid #ddd;border-radius:8px;height:calc(100vh - 92px);display:flex;flex-direction:column}
+.side input{margin:6px;padding:4px 6px;border:1px solid #ccc;border-radius:5px;font:inherit}
+.list{overflow:auto;flex:1}
+.row{display:flex;gap:6px;padding:3px 6px;border-bottom:1px solid #f0f0f0;cursor:pointer;align-items:center}
+.row:hover,.row.sel{background:#eef4ff}
+.row .n{min-width:24px;text-align:center;border-radius:4px;color:#fff;font-weight:700;font-size:11px}
+.row .t{font-weight:600}
+.row .r{color:#666;font-size:11px}
+.legend{font-size:11px;color:#444;padding:6px;border-top:1px solid #eee;line-height:1.6}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:3px;border:1px solid rgba(0,0,0,.4)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:100;align-items:flex-start;justify-content:center;padding:30px 10px;overflow:auto}
+.dlg.open{display:flex}
+.card{background:#fff;border-radius:10px;max-width:760px;width:100%;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.card h2{margin:0 0 4px;font-size:17px}
+.card .sub{color:#555;margin-bottom:8px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:4px 5px;text-align:left;vertical-align:top}
+th{font-weight:600;color:#444;background:#fafafa}
+.ct input[type=text]{width:100%;font:inherit;padding:2px 4px;border:1px solid #ccc;border-radius:4px}
+.ct .dt{font-size:11px;color:#2e7d32;white-space:nowrap}
+.f{margin-top:8px;display:grid;grid-template-columns:130px 1fr;gap:5px 8px;align-items:start}
+.f textarea,.f input{width:100%;font:inherit;padding:4px;border:1px solid #ccc;border-radius:4px}
+.ph{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ph img{width:90px;height:90px;object-fit:cover;border-radius:5px;border:1px solid #ccc}
+.ph div{position:relative}
+.ph b{position:absolute;right:2px;top:0;background:#fff;border-radius:3px;padding:0 4px;cursor:pointer}
+.warn{background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:5px 8px;margin:6px 0;font-size:12px;white-space:pre-wrap}
+.act{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+textarea.tsv{width:100%;height:240px;font:11px monospace}
+.nomk{color:#b00;font-size:11px}
+
+#login{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#f3f3f1;padding:16px}
+#login .card{max-width:380px}
+#login input{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;margin:4px 0 10px}
+#login button{font-size:15px;padding:8px 16px;margin:4px 4px 0 0}
+select{font:inherit;padding:3px 4px;border:1px solid #c9c9c4;border-radius:6px;background:#fff}
+.f select{width:100%;font-size:15px;padding:6px}
+label.ck{display:flex;align-items:center;gap:4px}
+label.ck input{width:22px;height:22px}
+@media (max-width:900px){
+ body{font-size:14px}
+ .wrap{padding:4px}
+ header{gap:6px}
+ h1{font-size:14px;width:100%}
+ .main{flex-direction:column}
+ .planbox{flex:none;height:62vh;width:100%}
+ .side{width:100%;height:auto;max-height:none}
+ .list{max-height:40vh}
+ .dlg{padding:0}
+ .card{border-radius:0;min-height:100%;padding:10px}
+ .f{grid-template-columns:1fr}
+ .ct td,.ct th{padding:5px 3px;font-size:13px}
+ .zoom button{width:40px;height:34px;font-size:18px}
+ button{padding:7px 12px}
+}
+</style>
+</head>
+<body>
+<div id="login"><div class="card">
+<h2>LukuExpert paigaldusplaan</h2>
+<label>PIN-kood</label><input id="lTok" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" style="font-size:24px;letter-spacing:8px;text-align:center">
+<button id="lGo" class="on">Logi sisse</button>
+<div id="lMsg" style="margin-top:8px;color:#b00"></div>
+</div></div>
+<div id="app" style="display:none">
+<div class="wrap">
+<header>
+<h1 id="title">Paigaldusplaan</h1>
+<div class="btns" id="floors"></div>
+<span class="stat" id="stat"></span>
+<span style="flex:1"></span>
+<select id="who" title="Paigaldaja"></select>
+<button id="bTab">Paigaldused</button>
+<button id="bOut" title="Logi välja">⎋</button>
+</header>
+<div class="main">
+<div class="planbox" id="pb">
+<div class="zoom"><button id="zIn" title="Suurenda">+</button><button id="zOut" title="Vähenda">−</button><button id="zFit" title="Kogu plaan">⤢</button></div>
+<div class="plan" id="plan"><img id="img" alt="korruseplaan"><svg class="lines" id="svg"></svg><div id="mks"></div></div>
+</div>
+<div class="side">
+<input id="q" placeholder="Otsi (tähis, ruum, toode)…">
+<div class="list" id="list"></div>
+<div class="legend">
+<div><i style="background:#d32f2f"></i>paigaldamata <i style="background:#f9a825"></i>osaliselt <i style="background:#2e7d32"></i>valmis</div>
+<div><i style="background:#fff;outline:3px solid #8e24aa"></i>tegelik toode erineb / probleem</div>
+<div><i style="background:#fff;box-shadow:0 0 0 3px #FFE600"></i>kollane välisring = läbipääs 1p</div>
+<div><i style="background:#fff;box-shadow:0 0 0 3px #FF6D00"></i>oranž välisring = läbipääs 2p</div>
+<div><i style="background:#fff;border-style:dashed"></i>asukoht ligikaudne</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="dlg" id="dlg"><div class="card" id="card"></div></div>
+<div class="dlg" id="dlgWho"><div class="card" style="max-width:360px;min-height:0;margin-top:20vh"><h2>Kes paigaldab?</h2><div class="sub">Vali oma nimi. Valik jääb sellesse telefoni meelde.</div><div id="whoBtns" style="display:grid;gap:8px;margin-top:10px"></div></div></div>
+<div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
+<script src="app.js"></script>
+</body>
+</html>
