@@ -96,7 +96,7 @@ function toast(msg, btn, fn, ms = 5000) {
 const me = () => (PROFILE && PROFILE.name) || '';
 const fmtD = iso => { const [y, m, d] = String(iso).split('-'); return (+d) + '.' + (+m) + '.' + String(y).slice(2); };
 
-function screen(id) { ['login', 'invite', 'reset', 'home', 'app'].forEach(x => $(x).style.display = x === id ? '' : 'none'); }
+function screen(id) { ['login', 'invite', 'reset', 'wh', 'home', 'app'].forEach(x => $(x).style.display = x === id ? '' : 'none'); }
 let adminMode = false;
 function showLogin(msg) {
   screen('login'); $('lMsg').textContent = msg || ''; $('lTok').value = '';
@@ -220,8 +220,8 @@ async function startProject(pid) {
   screen('app'); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = shortFloor(f.n); b.title = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
   $('bFrontSet').style.display = isPM() ? '' : 'none';
-  $('pmMenu').innerHTML = isPM() ? '<button id="mAct">🧾 Akt (kuuakt)</button><button id="mInv">✉ Kutsu kasutaja</button><button id="mUsers">👥 Kasutajad</button><button id="mPset">⚙ Projekti seaded</button><div class="msep"></div>' : '';
-  if (isPM()) { $('mAct').onclick = () => { closeMenu(); actForm(); }; $('mInv').onclick = () => { closeMenu(); inviteForm(PID); }; $('mUsers').onclick = () => { closeMenu(); usersForm(); }; $('mPset').onclick = () => { closeMenu(); projectForm(PROJ); }; }
+  $('pmMenu').innerHTML = isPM() ? '<button id="mAct">🧾 Akt (kuuakt)</button><button id="mInv">✉ Kutsu kasutaja</button><button id="mUsers">👥 Kasutajad</button><button id="mPset">⚙ Projekti seaded</button><button id="mWh">🏬 Laod</button><div class="msep"></div>' : '';
+  if (isPM()) { $('mAct').onclick = () => { closeMenu(); actForm(); }; $('mInv').onclick = () => { closeMenu(); inviteForm(PID); }; $('mUsers').onclick = () => { closeMenu(); usersForm(); }; $('mPset').onclick = () => { closeMenu(); projectForm(PROJ); }; $('mWh').onclick = () => { closeMenu(); warehousesForm(); }; }
   setSide(false);
   render.done = 0; cur = P.floors[0].k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
 }
@@ -578,6 +578,8 @@ const KM = 0.24;
 const eur = v => (Math.round((+v || 0) * 100) / 100).toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isCode = v => { const t = String(v || '').trim(); return !!t && !/\s/.test(t) && /\d/.test(t) && t.length <= 30; };
 const splitQty = v => { const m = String(v || '').trim().match(/^(.+?)\s*[*x×]\s*(\d+)$/i); return m ? { code: m[1].trim(), qty: +m[2] } : { code: String(v || '').trim(), qty: 1 }; };
+const codesOf = raw => { const w = splitQty(raw); if (isCode(w.code)) return [w]; return codesOf2(raw); };
+const codesOf2 = raw => String(raw || '').split(/\s*[\/+,;]\s*/).map(x => x.trim()).filter(Boolean).map(x => { let q = splitQty(x); if (!isCode(q.code)) { const t = q.code.split(/\s+/)[0]; if (isCode(t)) q = { code: t, qty: q.qty }; } return q; });
 const codeKey = v => String(v || '').trim().toUpperCase().replace(/[\s\-_.]/g, '');
 function modal(html) { $('card2').innerHTML = html; $('dlg2').classList.add('open'); const c = $('card2').querySelector('[data-close]'); if (c) c.onclick = () => $('dlg2').classList.remove('open'); return $('card2'); }
 function loadXLSX() { return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('Exceli tööriista ei saanud laadida')); document.head.appendChild(s); }); }
@@ -612,7 +614,7 @@ function frontBar() {
 // --- komplekteerimise nimekiri ---
 function pickLines(ids) {
   const agg = {}, other = [];
-  ids.forEach(id => { const d = byId[id], r = ST[id] || {}; d.comps.forEach(([k, v]) => { if ((r.inst || {})[k]) return; const raw = ((r.act || {})[k] || v).trim(), { code, qty } = splitQty(raw); if (isCode(code)) { const ck = codeKey(code); (agg[ck] = agg[ck] || { code, qty: 0, doors: [] }); agg[ck].qty += qty; agg[ck].doors.push(d.nr); } else other.push({ nr: d.nr, k, v: raw }); }); });
+  ids.forEach(id => { const d = byId[id], r = ST[id] || {}; d.comps.forEach(([k, v]) => { if ((r.inst || {})[k]) return; const raw = ((r.act || {})[k] || v).trim(), cs = codesOf(raw).filter(c => isCode(c.code)); if (!cs.length) { other.push({ nr: d.nr, k, v: raw }); return; } cs.forEach(({ code, qty }) => { const ck = codeKey(code); (agg[ck] = agg[ck] || { code: code.toUpperCase(), qty: 0, doors: [] }); agg[ck].qty += qty; agg[ck].doors.push(d.nr); }); }); });
   return { items: Object.values(agg).sort((a, b) => a.code.localeCompare(b.code)), other };
 }
 $('bPick').onclick = async () => {
@@ -620,20 +622,79 @@ $('bPick').onclick = async () => {
   const front = P.doors.filter(d => isFront(d) && state(d) < 2);
   let old = []; try { old = await rest('picklists?select=*&project_id=eq.' + encodeURIComponent(PID) + '&order=created_at.desc&limit=20') || []; } catch (e) { }
   const { items, other } = pickLines(front.map(d => d.id));
-  const C = modal(`<h2>📦 Komplekteerimine</h2><div class="sub">${esc(PROJ.name)} · ladu <b>${esc(PROJ.ladu || '–')}</b> · aktiivse frondi uksi, mis pole valmis: <b>${front.length}</b></div>
+  const C = modal(`<h2>📦 Komplekteerimine</h2><div class="sub">${esc(PROJ.name)} · objektiladu <b>${esc(PROJ.ladu || '–')}</b> · aktiivse frondi uksi, mis pole valmis: <b>${front.length}</b></div>
     ${isPM() ? (items.length ? `<div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div>${other.length ? `<div class="sub">Ilma koodita read: ${other.map(o => esc('pos ' + o.nr + ' ' + o.k + ': ' + o.v)).join('; ')}</div>` : ''}<div class="act" style="justify-content:flex-start"><button class="pmb" id="plSave">Salvesta nimekiri paigaldajale / laole</button></div>` : '<div class="warn">Aktiivses frondis pole paigaldamata tooteid. Määra front nupuga „🔵 Määra front“.</div>') : ''}
-    <h3>Salvestatud nimekirjad</h3>${old.length ? old.map((o, i) => `<div class="row" data-i="${i}"><span class="t">${esc(new Date(o.created_at).toLocaleString('et-EE'))}</span> <span class="r">ladu ${esc(o.ladu || '–')} · ${o.doors.length} ust · ${(o.lines.items || []).length} koodi · ${esc(o.created_by_name || '')}</span></div>`).join('') : '<div class="sub">Nimekirju pole veel.</div>'}
+    <h3>Salvestatud nimekirjad</h3>${old.length ? old.map((o, i) => `<div class="row" data-i="${i}"><span class="t">${esc(new Date(o.created_at).toLocaleString('et-EE'))}</span> <span class="r">objektiladu ${esc(o.ladu || '–')} · ${o.doors.length} ust · ${(o.lines.items || []).length} koodi · ${esc(o.created_by_name || '')}</span> ${pickBadge(o)}</div>`).join('') : '<div class="sub">Nimekirju pole veel.</div>'}
     <div class="act"><button data-close>Sulge</button></div>`);
-  const sv = C.querySelector('#plSave'); if (sv) sv.onclick = async () => { try { await rest('picklists', { method: 'POST', body: JSON.stringify({ project_id: PID, ladu: PROJ.ladu || null, doors: front.map(d => d.id), lines: { items, other }, created_by_name: me() }) }); toast('Komplekteerimise nimekiri salvestatud'); $('bPick').onclick(); } catch (e) { toast('Ei saanud salvestada: ' + e.message); } };
+  const sv = C.querySelector('#plSave'); if (sv) sv.onclick = async () => { try { await rest('picklists', { method: 'POST', body: JSON.stringify({ project_id: PID, ladu: PROJ.ladu || null, warehouse_id: PROJ.warehouse_id || null, doors: front.map(d => d.id), lines: { items, other }, created_by_name: me() }) }); toast('Komplekteerimise nimekiri salvestatud'); const nl = await rest('picklists?select=*&project_id=eq.' + encodeURIComponent(PID) + '&order=created_at.desc&limit=1'); if (nl && nl[0]) showPick(nl[0]); else $('bPick').onclick(); } catch (e) { toast('Ei saanud salvestada: ' + e.message); } };
   C.querySelectorAll('.row[data-i]').forEach(r => r.onclick = () => showPick(old[+r.dataset.i]));
 };
-function showPick(o) {
+const fdt = t => t ? new Date(t).toLocaleString('et-EE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+function pickBadge(o) { return o.done_at ? `<span class="frtag" style="background:#2e7d32">✓ Komplekteeritud ${esc(fdt(o.done_at))}</span>` : o.sent_at ? `<span class="frtag" style="background:#f9a825;color:#222">Saadetud lattu ${esc(fdt(o.sent_at))}</span>` : '<span class="frtag" style="background:#888">Saatmata</span>'; }
+const pickUrl = o => location.origin + location.pathname + '?ladu=' + o.token;
+async function showPick(o) {
   const items = o.lines.items || [], dt = new Date(o.created_at).toLocaleString('et-EE');
-  const C = modal(`<h2>Komplekteerimise nimekiri</h2><div class="sub">${esc(PROJ.name)} · ${esc(dt)} · ladu ${esc(o.ladu || '–')} · koostas ${esc(o.created_by_name || '')}</div><div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div><div class="act"><button id="plX">Excel</button><button id="plP">Prindi</button><button data-close>Sulge</button></div>`);
-  C.querySelector('#plX').onclick = () => saveXlsx(`${PID}_komplekteerimine_${o.created_at.slice(0, 10)}.xlsx`, [['Komplekteerimine', [['Projekt', PROJ.name], ['Ladu', o.ladu || ''], ['Kuupäev', dt], [], ['Kood', 'Kogus', 'Uksed (pos)'], ...items.map(i => [i.code, i.qty, i.doors.join(', ')])]]]);
-  C.querySelector('#plP').onclick = () => printDoc('Komplekteerimine ' + PROJ.name, `<h1>Komplekteerimise nimekiri</h1><div>${esc(PROJ.name)} · ladu <b>${esc(o.ladu || '–')}</b> · ${esc(dt)}</div><table><tr><th>Kood</th><th class="n">Kogus</th><th>Uksed (pos)</th><th>✓</th></tr>${items.map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td><td></td></tr>`).join('')}</table>`);
+  let whs = []; if (isPM()) { try { whs = (await rest('warehouses?select=*&active=is.true&order=name')) || []; } catch (e) { } }
+  const wid = o.warehouse_id || PROJ.warehouse_id, wh = whs.find(w => w.id === wid);
+  const C = modal(`<h2>Komplekteerimise nimekiri</h2><div class="sub">${esc(PROJ.name)} · ${esc(dt)} · koostas ${esc(o.created_by_name || '')}</div>
+    <div class="lockb" style="background:#f4f7fb;border-color:#cfd8e3;font-weight:400">Kaup võtta <b>objektilaost ${esc(o.ladu || '–')}</b>${wh ? ` · komplekteerib <b>${esc(wh.name)}</b>` : ''}<div style="margin-top:4px">${pickBadge(o)}${o.done_by ? ' <span class="r">' + esc(o.done_by) + '</span>' : ''}</div></div>
+    <div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div>
+    ${isPM() && !o.done_at ? `<div class="frm" style="margin-top:10px"><label>Saada lattu</label><select id="plWh"><option value="">– vali ladu –</option>${whs.map(w => `<option value="${w.id}"${w.id === wid ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select></div>${whs.length ? '' : '<div class="sub">Ladusid pole veel lisatud: Rohkem → 🏬 Laod.</div>'}` : ''}
+    <div class="act">${isPM() && !o.done_at ? `<button class="pmb" id="plSend">✉ Saada lattu komplekteerimisele</button>` : ''}${isPM() && !o.done_at ? '<button id="plDone">Märgi komplekteerituks</button>' : ''}<button id="plX">Excel</button><button id="plP">Prindi</button><button data-close>Sulge</button></div>`);
+  C.querySelector('#plX').onclick = () => saveXlsx(`${PID}_komplekteerimine_${o.created_at.slice(0, 10)}.xlsx`, [['Komplekteerimine', [['Projekt', PROJ.name], ['Objektiladu', o.ladu || ''], ['Kuupäev', dt], [], ['Kood', 'Kogus', 'Uksed (pos)'], ...items.map(i => [String(i.code).toUpperCase(), i.qty, i.doors.join(', ')])]]]);
+  C.querySelector('#plP').onclick = () => printDoc('Komplekteerimine ' + PROJ.name, `<h1>Komplekteerimise nimekiri</h1><div>${esc(PROJ.name)} · kaup objektilaost <b>${esc(o.ladu || '–')}</b> · ${esc(dt)}</div><table><tr><th>Kood</th><th class="n">Kogus</th><th>Uksed (pos)</th><th>✓</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td><td></td></tr>`).join('')}</table>`);
+  const snd = C.querySelector('#plSend'); if (snd) snd.onclick = async () => {
+    const w = whs.find(x => x.id === +$('plWh').value); if (!w) { toast('Vali ladu, kuhu saata.'); return; }
+    const lines = items.map(i => `${String(i.code).toUpperCase()}\t${i.qty} tk\t(uksed ${i.doors.join(', ')})`).join('\n');
+    const subj = `Komplekteerimine: ${PROJ.name} – objektiladu ${o.ladu || '–'}`;
+    const body = `Tere!\n\nPalun komplekteerida objektile ${PROJ.name}${PROJ.address ? ' (' + PROJ.address + ')' : ''}.\nKaup võtta objektilaost: ${o.ladu || '–'}\n\n${lines}\n\nKui komplekteeritud, vajuta palun see link ja nupp „Komplekteeritud“:\n${pickUrl(o)}\n\nKui midagi on puudu, võta ühendust projektijuhiga.\n\n${me()}`;
+    const url = 'mailto:' + encodeURIComponent(w.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+    if (url.length > 1900) { try { await navigator.clipboard.writeText(body); } catch (e) { } location.href = 'mailto:' + encodeURIComponent(w.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent('(Nimekiri on lõikelaual – kleebi siia Ctrl+V)'); toast('Nimekiri on pikk: see kopeeriti lõikelauale, kleebi kirja sisse (Ctrl+V).', null, null, 9000); }
+    else location.href = url;
+    try { await rest('picklists?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify({ sent_at: new Date().toISOString(), sent_to: w.email, warehouse_id: w.id }) }); o.sent_at = new Date().toISOString(); o.warehouse_id = w.id; } catch (e) { toast('Saatmise märget ei saanud salvestada: ' + e.message); }
+    showPick(o);
+  };
+  const dn = C.querySelector('#plDone'); if (dn) dn.onclick = async () => { if (!confirm('Märgi nimekiri komplekteerituks (ladu kinnitas muul viisil)?')) return; try { await rest('picklists?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify({ done_at: new Date().toISOString(), done_by: me() }) }); o.done_at = new Date().toISOString(); o.done_by = me(); showPick(o); } catch (e) { toast('Viga: ' + e.message); } };
 }
-
+async function warehousesForm() {
+  let ws = []; try { ws = await rest('warehouses?select=*&order=name') || []; } catch (e) { toast('Viga: ' + e.message); return; }
+  const C = modal(`<h2>🏬 Laod</h2><div class="sub">Laod, kuhu komplekteerimise nimekirju saata. Projekti juures valid seadetes „Komplekteeriv ladu“.</div>
+    <div class="tbl"><table><tr><th>Nimi</th><th>E-post</th><th></th></tr>${ws.map((w, i) => `<tr${w.active ? '' : ' style="opacity:.5"'}><td>${esc(w.name)}</td><td>${esc(w.email)}</td><td><button data-e="${i}">Muuda</button> <button data-a="${i}">${w.active ? 'Peida' : 'Taasta'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="sub">Ladusid pole veel.</td></tr>'}</table></div>
+    <div class="frm"><label>Lao nimi</label><input id="whN" placeholder="nt Keskladu"><label>E-post</label><input id="whE" type="email" placeholder="ladu@lukuexpert.ee"></div>
+    <div class="act"><button class="pmb" id="whSave">+ Lisa ladu</button><button data-close>Sulge</button></div>`);
+  let edit = null;
+  C.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { edit = ws[+b.dataset.e]; $('whN').value = edit.name; $('whE').value = edit.email; $('whSave').textContent = 'Salvesta muudatus'; });
+  C.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => { const w = ws[+b.dataset.a]; try { await rest('warehouses?id=eq.' + w.id, { method: 'PATCH', body: JSON.stringify({ active: !w.active }) }); warehousesForm(); } catch (e) { toast('Viga: ' + e.message); } });
+  $('whSave').onclick = async () => {
+    const name = $('whN').value.trim(), email = $('whE').value.trim();
+    if (!name || !/^\S+@\S+\.\S+$/.test(email)) { toast('Sisesta lao nimi ja korrektne e-post.'); return; }
+    try { if (edit) await rest('warehouses?id=eq.' + edit.id, { method: 'PATCH', body: JSON.stringify({ name, email }) }); else await rest('warehouses', { method: 'POST', body: JSON.stringify({ name, email }) }); warehousesForm(); } catch (e) { toast('Viga: ' + e.message); }
+  };
+}
+// lao kinnitusleht (ilma sisselogimiseta)
+async function showWarehouse(tok) {
+  screen('wh');
+  const box = $('whBox');
+  let o; try { o = await rpcAnon('get_picklist', { p_token: tok }); } catch (e) { box.innerHTML = '<div class="warn">Nimekirja ei saanud laadida: ' + esc(e.message) + '</div>'; return; }
+  if (!o) { box.innerHTML = '<div class="warn">Link ei kehti.</div>'; return; }
+  const items = (o.lines && o.lines.items) || [];
+  const draw = () => {
+    box.innerHTML = `<h2 style="margin:0 0 4px">Komplekteerimine</h2><div class="hello"><b>${esc(o.project)}</b></div><div class="sub">${esc(o.address || '')}</div>
+      <div class="lockb" style="background:#f4f7fb;border-color:#cfd8e3">Kaup võtta objektilaost: <b>${esc(o.ladu || '–')}</b></div>
+      <div class="sub">Koostas ${esc(o.created_by || '')} · ${esc(new Date(o.created_at).toLocaleString('et-EE'))}</div>
+      <div class="tbl" style="max-height:none"><table><tr><th>Kood</th><th>Kogus</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td>${i.qty}</td></tr>`).join('')}</table></div>
+      ${o.done_at ? `<div class="lockb" style="font-size:16px">✓ Komplekteeritud ${esc(new Date(o.done_at).toLocaleString('et-EE'))}${o.done_by ? ' · ' + esc(o.done_by) : ''}</div>` :
+        `<label style="display:block;margin-top:10px;font-weight:600">Sinu nimi</label><input id="whWho" style="width:100%;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px" value="${esc(LS.get('whwho', ''))}">
+         <button id="whOk" class="okb" style="margin-top:10px">✓ Komplekteeritud</button>
+         <div class="sub" style="margin-top:8px">Kui midagi on puudu, võta ühendust projektijuhiga.</div>`}<div id="whMsg" class="lmsg"></div>`;
+    const ok = $('whOk'); if (ok) ok.onclick = async () => {
+      const who = $('whWho').value.trim(); if (!who) { $('whMsg').textContent = 'Kirjuta oma nimi.'; return; }
+      ok.disabled = true; LS.set('whwho', who);
+      try { const r = await rpcAnon('confirm_picklist', { p_token: tok, p_name: who }); o.done_at = r.done_at; o.done_by = who; draw(); } catch (e) { ok.disabled = false; $('whMsg').textContent = 'Ei õnnestunud: ' + e.message; }
+    };
+  };
+  draw();
+}
 // --- akt ---
 async function getPrices() { const r = await rest('project_prices?select=*&project_id=eq.' + encodeURIComponent(PID)); return (r && r[0]) || { products: {}, install: {} }; }
 const doneDate = d => { const r = ST[d.id] || {}; const ds = Object.values(r.inst || {}); if (r.done) ds.push(r.done); return ds.sort().pop() || ''; };
@@ -664,7 +725,7 @@ async function actForm() {
     const missing = new Set();
     const lines = doors.map(d => {
       const r = ST[d.id] || {}; const items = [];
-      d.comps.forEach(([k, v]) => { if (!(r.inst || {})[k]) return; const { code, qty } = splitQty(((r.act || {})[k] || v).trim()); if (!isCode(code)) return; const up = pmap[codeKey(code)]; if (up == null) missing.add(code); items.push({ k, code, qty, unit: up == null ? null : up, price: up == null ? null : Math.round(up * qty * 100) / 100, changed: !!(r.act || {})[k] }); });
+      d.comps.forEach(([k, v]) => { if (!(r.inst || {})[k]) return; codesOf(((r.act || {})[k] || v).trim()).forEach(({ code, qty }) => { if (!isCode(code)) return; const up = pmap[codeKey(code)]; if (up == null) missing.add(code); items.push({ k, code, qty, unit: up == null ? null : up, price: up == null ? null : Math.round(up * qty * 100) / 100, changed: !!(r.act || {})[k] }); }); });
       const install = Math.round(installPrice(d, pr) * 100) / 100;
       const sum = install + items.reduce((s, i) => s + (i.price || 0), 0);
       return { id: d.id, nr: d.nr, tag: d.tag, rooms: d.rooms, done: doneDate(d), who: r.who || '', install, items, sum: Math.round(sum * 100) / 100 };
@@ -713,8 +774,9 @@ function parsePlanHtml(text) {
 }
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || ('projekt-' + Date.now().toString(36));
 async function projectForm(pj) {
-  let profiles = [], members = [], pr = { products: {}, install: { rate: 0, mech: 20, el: 30, storage: 10, closer: 15 } };
+  let profiles = [], members = [], whs = [], pr = { products: {}, install: { rate: 0, mech: 20, el: 30, storage: 10, closer: 15 } };
   try {
+    whs = await rest('warehouses?select=*&order=name') || [];
     profiles = (await rest('profiles?select=*&active=is.true&order=name') || []).filter(p => p.role === 'installer' || p.role === 'builder');
     if (pj) { members = (await rest('project_members?select=user_id&project_id=eq.' + encodeURIComponent(pj.id)) || []).map(m => m.user_id); const pp = await rest('project_prices?select=*&project_id=eq.' + encodeURIComponent(pj.id)); if (pp && pp[0]) pr = pp[0]; }
   } catch (e) { toast('Viga: ' + e.message); return; }
@@ -725,7 +787,8 @@ async function projectForm(pj) {
       <label>Plaani HTML-fail${pj ? ' (uuendamiseks)' : ''}</label><input type="file" id="pfHtml" accept=".html,text/html">
       <label>Projekti nimi</label><input id="pfName" value="${esc(pj ? pj.name : '')}">
       <label>Aadress</label><input id="pfAddr" value="${esc(pj ? pj.address || '' : '')}">
-      <label>Directo ladu</label><input id="pfLadu" value="${esc(pj ? pj.ladu || '' : '')}" placeholder="nt VILJ">
+      <label>Komplekteeriv ladu</label><select id="pfWh"><option value="">– vali –</option>${whs.filter(w => w.active || (pj && pj.warehouse_id === w.id)).map(w => `<option value="${w.id}"${pj && pj.warehouse_id === w.id ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select>
+      <label>Objektiladu (Directo)</label><input id="pfLadu" value="${esc(pj ? pj.ladu || '' : '')}" placeholder="nt OT-1 / otk-...">
       <label>Directo pakkumise nr</label><input id="pfOffer" value="${esc(pj ? pj.offer_no || '' : '')}">
     </div>
     <div id="pfPrev"></div>
@@ -775,7 +838,7 @@ async function projectForm(pj) {
     if (!pj && PROJECTS.some(p => p.id === id)) { $('pfMsg').textContent = 'Sellise nimega projekt on juba olemas.'; return; }
     const b = $('pfSave'); b.disabled = true; $('pfMsg').textContent = 'Salvestan…';
     try {
-      const row = { name, address: $('pfAddr').value.trim() || null, ladu: $('pfLadu').value.trim() || null, offer_no: $('pfOffer').value.trim() || null, updated_at: new Date().toISOString() };
+      const row = { name, address: $('pfAddr').value.trim() || null, ladu: $('pfLadu').value.trim() || null, warehouse_id: $('pfWh').value ? +$('pfWh').value : null, offer_no: $('pfOffer').value.trim() || null, updated_at: new Date().toISOString() };
       if (parsed) {
         const floors = parsed.D.floors.map(f => ({ k: f.k, n: f.n, img: 'plan' + f.k + '.jpg' }));
         for (const f of parsed.D.floors) { if (!parsed.imgs[f.k]) continue; $('pfMsg').textContent = 'Laen üles plaani: ' + f.n; await putFile(id + '/plan' + f.k + '.jpg', await (await fetch(parsed.imgs[f.k])).blob(), 'image/jpeg'); }
@@ -838,6 +901,8 @@ async function usersForm() {
 
 // ---------- käivitus ----------
 (async () => {
+  const ladu = new URLSearchParams(location.search).get('ladu');
+  if (ladu) return showWarehouse(ladu);
   const kutse = new URLSearchParams(location.search).get('kutse');
   if (kutse) return showInvite(kutse);
   const hp = new URLSearchParams(location.hash.slice(1));

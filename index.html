@@ -133,7 +133,7 @@ button.okb.saved{background:#2e7d32;border-color:#2e7d32}
 pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:10px;max-height:60vh;overflow:auto}
 
 .scr{min-height:100vh}
-#login,#invite{display:flex;align-items:center;justify-content:center;background:#f3f3f1;padding:16px}
+#login,#invite,#wh{display:flex;align-items:center;justify-content:center;background:#f3f3f1;padding:16px}
 .lcard{max-width:380px;width:100%;text-align:center}
 .lcard label{display:block;text-align:left;margin-top:8px;font-weight:600}
 .lcard input{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;margin:4px 0 8px}
@@ -218,6 +218,7 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
  .fbar input{flex:1 1 100%}
  .chip{flex:none;padding:7px 12px;font-size:13px}
 }
+.pmb:hover{background:#244d8f;color:#fff}.ib.pri:hover{background:#0c447c;color:#fff}
 </style>
 </head>
 <body>
@@ -246,6 +247,7 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
 <button id="rGo" class="okb">Salvesta uus PIN</button>
 <div id="rMsg" class="lmsg"></div>
 </div></div>
+<div id="wh" class="scr" style="display:none"><div class="card lcard" style="max-width:520px;text-align:left"><img src="logo.png" alt="LukuExpert" class="biglogo"><div id="whBox">Laadin…</div></div></div>
 <div id="home" class="scr" style="display:none"><div class="wrap">
 <div class="hhead"><img src="logo.png" alt="LukuExpert" class="hlogo"><span style="flex:1"></span><span id="hUser" class="huser"></span><button id="hOut" title="Logi välja">⎋</button></div>
 <div class="hbar"><h2 style="margin:0">Projektid</h2><span style="flex:1"></span><span id="hPm"></span></div>
@@ -299,6 +301,6 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
