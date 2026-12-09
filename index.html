@@ -131,27 +131,78 @@ button.okb.saved{background:#2e7d32;border-color:#2e7d32}
 .cd.td{outline:2px solid #f9a825}
 .cd:disabled{opacity:.5}
 pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:10px;max-height:60vh;overflow:auto}
+
+.scr{min-height:100vh}
+#login,#invite{display:flex;align-items:center;justify-content:center;background:#f3f3f1;padding:16px}
+.lcard{max-width:380px;width:100%;text-align:center}
+.lcard label{display:block;text-align:left;margin-top:8px;font-weight:600}
+.lcard input{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;margin:4px 0 8px}
+.pinin{font-size:28px!important;letter-spacing:12px;text-align:center}
+.biglogo{width:240px;max-width:80%;margin:6px auto 14px;display:block}
+.hello{font-size:17px;margin-bottom:6px}
+.lmsg{margin-top:8px;color:#b00;min-height:18px}
+.lfoot{margin-top:10px;font-size:12px}
+.hlogo{height:30px;cursor:pointer;flex:none}
+.hhead{display:flex;align-items:center;gap:10px;padding:6px 0 10px;border-bottom:1px solid #e3e3df;margin-bottom:10px}
+.huser{font-weight:600;color:#3063B3;font-size:13px}
+.hbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.pcard{background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px;cursor:pointer;text-align:left}
+.pcard:hover{border-color:#3063B3}
+.pcard h3{margin:0 0 4px;font-size:17px}
+.pcard .r{color:#666;font-size:12px}
+.pcard.arch{opacity:.55}
+.pmb{background:#3063B3;color:#fff;border-color:#3063B3;font-weight:700}
+.frontbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#e3f2fd;border:2px solid #1565c0;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-weight:600}
+.mk.fsel{outline:4px dashed #1565c0;outline-offset:3px}
+.frm{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:8px 0}
+.frm input,.frm select,.frm textarea{width:100%;font:inherit;padding:6px;border:1px solid #bbb;border-radius:6px}
+.tbl{max-height:50vh;overflow:auto;border:1px solid #eee;border-radius:6px}
+.tbl td,.tbl th{font-size:12px;padding:3px 6px;white-space:nowrap}
+.miss{color:#c62828;font-weight:700}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{height:80px;border:1px solid #ccc;border-radius:4px}
+.lnk{word-break:break-all;background:#f4f7fb;border:1px solid #cfd8e3;border-radius:6px;padding:8px;font-size:13px}
+@media (max-width:900px){.frm{grid-template-columns:1fr}.hlogo{height:24px}}
 </style>
 </head>
 <body>
-<div id="login"><div class="card">
-<h2>LukuExpert paigaldusplaan</h2>
-<label>PIN-kood</label><input id="lTok" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" style="font-size:24px;letter-spacing:8px;text-align:center">
-<button id="lGo" class="on">Logi sisse</button>
-<div id="lMsg" style="margin-top:8px;color:#b00"></div>
+<div id="login" class="scr"><div class="card lcard">
+<img src="logo.png" alt="LukuExpert" class="biglogo">
+<div id="lHello" class="hello"></div>
+<div id="lPinBox"><label>PIN-kood</label><input id="lTok" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" class="pinin">
+<button id="lGo" class="okb">Logi sisse</button></div>
+<div id="lAdmin" style="display:none"><label>E-post</label><input id="lEmail" type="email" autocapitalize="off" autocorrect="off"></div>
+<div id="lMsg" class="lmsg"></div>
+<div class="lfoot"><a href="#" id="lSwitch"></a></div>
+</div></div>
+<div id="invite" class="scr" style="display:none"><div class="card lcard">
+<img src="logo.png" alt="LukuExpert" class="biglogo">
+<div id="iInfo" class="hello"></div>
+<div id="iForm"><label>Loo endale 4-kohaline PIN</label><input id="iPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="pinin" placeholder="••••">
+<label>Korda PIN-i</label><input id="iPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="pinin" placeholder="••••">
+<button id="iGo" class="okb">Salvesta ja logi sisse</button></div>
+<div id="iMsg" class="lmsg"></div>
+</div></div>
+<div id="home" class="scr" style="display:none"><div class="wrap">
+<div class="hhead"><img src="logo.png" alt="LukuExpert" class="hlogo"><span style="flex:1"></span><span id="hUser" class="huser"></span><button id="hOut" title="Logi välja">⎋</button></div>
+<div class="hbar"><h2 style="margin:0">Projektid</h2><span style="flex:1"></span><span id="hPm"></span></div>
+<div id="hList" class="plist"></div>
 </div></div>
 <div id="app" style="display:none">
 <div class="wrap">
 <header>
-<h1 id="title">Paigaldusplaan</h1>
+<img src="logo.png" alt="LukuExpert" class="hlogo" id="logoBtn" title="Projektid"><h1 id="title">Paigaldusplaan</h1>
 <div class="btns" id="floors"></div>
 <span class="stat" id="stat"></span>
 <span style="flex:1"></span>
-<select id="who" title="Paigaldaja"></select>
+<span id="uName" class="huser"></span>
+<span id="pmBtns" class="btns"></span>
+<button id="bPick">📦 Komplekteerimine</button>
 <button id="bCal">📅 Kalender</button>
 <button id="bTab">Paigaldused</button>
 <button id="bOut" title="Logi välja">⎋</button>
 </header>
+<div id="frontBar" class="frontbar" style="display:none"></div>
 <div class="fbar"><input id="q" placeholder="Otsi: tootekood (nt 580), tähis, ruum…" autocomplete="off"><span id="fbar" style="display:contents"></span></div>
 <div class="main">
 <div class="planbox" id="pb">
@@ -174,7 +225,7 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 </div>
 </div>
 <div class="dlg" id="dlg"><div class="card" id="card"></div></div>
-<div class="dlg" id="dlgWho"><div class="card" style="max-width:360px;min-height:0;margin-top:20vh"><h2>Kes paigaldab?</h2><div class="sub">Vali oma nimi. Valik jääb sellesse telefoni meelde.</div><div id="whoBtns" style="display:grid;gap:8px;margin-top:10px"></div></div></div>
+
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
