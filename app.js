@@ -645,12 +645,38 @@ async function showPick(o) {
   C.querySelector('#plP').onclick = () => printDoc('Komplekteerimine ' + PROJ.name, `<h1>Komplekteerimise nimekiri</h1><div>${esc(PROJ.name)} · kaup objektilaost <b>${esc(o.ladu || '–')}</b> · ${esc(dt)}</div><table><tr><th>Kood</th><th class="n">Kogus</th><th>Uksed (pos)</th><th>✓</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td><td></td></tr>`).join('')}</table>`);
   const snd = C.querySelector('#plSend'); if (snd) snd.onclick = async () => {
     const w = whs.find(x => x.id === +$('plWh').value); if (!w) { toast('Vali ladu, kuhu saata.'); return; }
+    // 1) otse serverist (Resend)
+    snd.disabled = true; snd.textContent = 'Saadan…';
+    try {
+      const r = await fetch(SB + '/functions/v1/send-picklist', { method: 'POST', headers: { apikey: SBKEY, authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: JSON.stringify({ picklist_id: o.id, warehouse_id: w.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { o.sent_at = j.sent_at; o.sent_to = j.to; o.warehouse_id = w.id; toast('Saadetud lattu: ' + j.to); showPick(o); return; }
+      toast('Otse saatmine ei õnnestunud (' + (j.error || r.status) + '). Vali, millega kiri avada.', null, null, 8000);
+    } catch (e) { toast('Otse saatmine ei õnnestunud. Vali, millega kiri avada.', null, null, 8000); }
+    // 2) varuvariant: kiri e-posti programmis
     const lines = items.map(i => `${String(i.code).toUpperCase()}\t${i.qty} tk\t(uksed ${i.doors.join(', ')})`).join('\n');
     const subj = `Komplekteerimine: ${PROJ.name} – objektiladu ${o.ladu || '–'}`;
     const body = `Tere!\n\nPalun komplekteerida objektile ${PROJ.name}${PROJ.address ? ' (' + PROJ.address + ')' : ''}.\nKaup võtta objektilaost: ${o.ladu || '–'}\n\n${lines}\n\nKui komplekteeritud, vajuta palun see link ja nupp „Komplekteeritud“:\n${pickUrl(o)}\n\nKui midagi on puudu, võta ühendust projektijuhiga.\n\n${me()}`;
-    const url = 'mailto:' + encodeURIComponent(w.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
-    if (url.length > 1900) { try { await navigator.clipboard.writeText(body); } catch (e) { } location.href = 'mailto:' + encodeURIComponent(w.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent('(Nimekiri on lõikelaual – kleebi siia Ctrl+V)'); toast('Nimekiri on pikk: see kopeeriti lõikelauale, kleebi kirja sisse (Ctrl+V).', null, null, 9000); }
-    else location.href = url;
+    const enc = encodeURIComponent, to = w.email;
+    const links = {
+      outlook: `https://outlook.office.com/mail/deeplink/compose?to=${enc(to)}&subject=${enc(subj)}&body=${enc(body)}`,
+      gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(to)}&su=${enc(subj)}&body=${enc(body)}`,
+      mail: `mailto:${enc(to)}?subject=${enc(subj)}&body=${enc(body.length > 1500 ? '(Kleebi nimekiri siia: Ctrl+V)' : body)}`
+    };
+    const how = await new Promise(res => {
+      const D = modal(`<h2>✉ Saada lattu: ${esc(w.name)}</h2><div class="sub">${esc(to)} · vali, millega kiri avada. Kiri on valmis, vajuta seal ainult „Saada“.</div>
+        <div class="act" style="justify-content:flex-start;flex-direction:column;align-items:stretch">
+          <button class="okb" data-h="outlook">Outlook (töö e-post)</button>
+          <button class="okb" style="background:#fff;color:#1d1d1f" data-h="gmail">Gmail</button>
+          <button data-h="mail">Telefoni / arvuti e-posti rakendus</button>
+          <button data-h="copy">Kopeeri kirja tekst</button>
+          <button data-h="">Katkesta</button></div>`);
+      D.querySelectorAll('[data-h]').forEach(x => x.onclick = () => res(x.dataset.h));
+    });
+    if (!how) { showPick(o); return; }
+    if (how === 'copy') { try { await navigator.clipboard.writeText(`Saaja: ${to}\nTeema: ${subj}\n\n${body}`); toast('Kirja tekst kopeeritud'); } catch (e) { toast('Ei saanud kopeerida'); } }
+    else if (how === 'mail') { if (body.length > 1500) { try { await navigator.clipboard.writeText(body); } catch (e) { } toast('Nimekiri kopeeritud – kleebi kirja (Ctrl+V)', null, null, 8000); } location.href = links.mail; }
+    else window.open(links[how], '_blank');
     try { await rest('picklists?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify({ sent_at: new Date().toISOString(), sent_to: w.email, warehouse_id: w.id }) }); o.sent_at = new Date().toISOString(); o.warehouse_id = w.id; } catch (e) { toast('Saatmise märget ei saanud salvestada: ' + e.message); }
     showPick(o);
   };
@@ -891,10 +917,11 @@ async function inviteForm(pid, user) {
 async function usersForm() {
   let us = [], inv = []; try { us = await rest('profiles?select=*&order=role,name') || []; inv = await rest('invites?select=*&used_at=is.null&order=created_at.desc') || []; } catch (e) { toast('Viga: ' + e.message); return; }
   const C = modal(`<h2>👥 Kasutajad</h2><div class="act" style="justify-content:flex-start"><button class="pmb" id="uNew">+ Kutsu uus</button></div>
-    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${esc(ROLE_N[u.role])}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? '' : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
+    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>E-post (vastuskirjadele)</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${esc(ROLE_N[u.role])}</td><td>${u.role === 'pm' || u.role === 'admin' ? `<a href="#" data-em="${i}">${esc(u.contact_email || '+ lisa')}</a>` : ''}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? '' : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
     ${inv.length ? `<h3>Ootel kutsed</h3>${inv.map(v => `<div class="row"><span class="t">${esc(v.name)}</span> <span class="r">${esc(ROLE_N[v.role])} · aegub ${esc(new Date(v.expires_at).toLocaleDateString('et-EE'))}</span></div>`).join('')}` : ''}
     <div class="act"><button data-close>Sulge</button></div>`);
   C.querySelector('#uNew').onclick = () => inviteForm(PID && P ? PID : '');
+  C.querySelectorAll('[data-em]').forEach(a => a.onclick = async e => { e.preventDefault(); const u = us[+a.dataset.em]; const v = prompt('E-post, kuhu ladu ja teised saavad vastata (' + u.name + '):', u.contact_email || ''); if (v === null) return; const em = v.trim(); if (em && !/^\S+@\S+\.\S+$/.test(em)) { toast('Vigane e-post'); return; } try { await rpc('set_contact_email', { p_user: u.user_id, p_email: em || null }); usersForm(); } catch (er) { toast('Viga: ' + er.message); } });
   C.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => inviteForm('', us[+b.dataset.pin]));
   C.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => { const u = us[+b.dataset.act]; if (u.active && !confirm('Eemalda ' + u.name + '? Ta ei saa enam sisse logida.')) return; try { await rest('profiles?user_id=eq.' + u.user_id, { method: 'PATCH', body: JSON.stringify({ active: !u.active }) }); usersForm(); } catch (e) { toast('Viga: ' + e.message); } });
 }
