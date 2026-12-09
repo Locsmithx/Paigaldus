@@ -96,7 +96,7 @@ function toast(msg, btn, fn, ms = 5000) {
 const me = () => (PROFILE && PROFILE.name) || '';
 const fmtD = iso => { const [y, m, d] = String(iso).split('-'); return (+d) + '.' + (+m) + '.' + String(y).slice(2); };
 
-function screen(id) { ['login', 'invite', 'home', 'app'].forEach(x => $(x).style.display = x === id ? '' : 'none'); }
+function screen(id) { ['login', 'invite', 'reset', 'home', 'app'].forEach(x => $(x).style.display = x === id ? '' : 'none'); }
 let adminMode = false;
 function showLogin(msg) {
   screen('login'); $('lMsg').textContent = msg || ''; $('lTok').value = '';
@@ -107,6 +107,40 @@ function showLogin(msg) {
   setTimeout(() => { if ($('lPinBox').style.display !== 'none') (adminMode ? $('lEmail') : $('lTok')).focus(); }, 60);
 }
 $('lSwitch').onclick = e => { e.preventDefault(); if (IDENT && !adminMode) { if (confirm('Unusta selles seadmes kasutaja ' + IDENT.name + '?')) { IDENT = null; LS.set('ident', null); LS.set('pinh', null); } } else adminMode = !adminMode; showLogin(); };
+$('lForgot').onclick = async e => {
+  e.preventDefault();
+  const em = adminMode ? $('lEmail').value.trim() : ((IDENT || {}).email || '');
+  if (!adminMode && (!em || /@paigaldus\.lukuexpert\.ee$/.test(em))) {
+    $('lMsg').innerHTML = '<span style="color:#1d1d1f">Küsi projektijuhilt uus PIN-i link (Menüü → Kasutajad → Uus PIN). Projektijuhile teeb uue lingi administraator.<br>Kui sul on e-postiga konto, vali „Administraatori sisselogimine“ ja vajuta uuesti „Unustasid PIN-i?“.</span>';
+    return;
+  }
+  if (!/^\S+@\S+\.\S+$/.test(em)) { $('lMsg').textContent = 'Sisesta kõigepealt oma e-post ja vajuta siis uuesti „Unustasid PIN-i?“.'; return; }
+  $('lMsg').textContent = 'Saadan linki…';
+  try {
+    const r = await fetch(SB + '/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', headers: { apikey: SBKEY, 'content-type': 'application/json' }, body: JSON.stringify({ email: em }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || j.error_description || ('kood ' + r.status)); }
+    $('lMsg').innerHTML = '<span style="color:#2e7d32">Saatsin aadressile ' + esc(em) + ' lingi uue PIN-i loomiseks. Ava link e-kirjast (vaata ka rämpsposti).</span>';
+  } catch (er) { $('lMsg').textContent = 'Linki ei saanud saata: ' + er.message; }
+};
+function showReset(at) {
+  screen('reset'); $('rMsg').textContent = ''; setTimeout(() => $('rPin1').focus(), 60);
+  $('rGo').onclick = async () => {
+    const a = $('rPin1').value.trim(), b = $('rPin2').value.trim();
+    if (!/^[0-9]{4}$/.test(a)) { $('rMsg').textContent = 'PIN peab olema 4 numbrit.'; return; }
+    if (a !== b) { $('rMsg').textContent = 'PIN-id ei kattu.'; return; }
+    $('rGo').disabled = true; $('rMsg').textContent = 'Salvestan…';
+    try {
+      const h = { apikey: SBKEY, authorization: 'Bearer ' + at, 'content-type': 'application/json' };
+      const r = await fetch(SB + '/auth/v1/user', { method: 'PUT', headers: h, body: JSON.stringify({ password: a + '-luku' }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.msg || j.error_description || ('kood ' + r.status));
+      history.replaceState(null, '', location.pathname);
+      await authReq('password', { email: j.email, password: a + '-luku' }); LS.set('pinh', await sha(a));
+      await afterLogin(j.email);
+    } catch (er) { $('rMsg').textContent = 'Ei õnnestunud: ' + er.message + '. Küsi uus link.'; }
+    $('rGo').disabled = false;
+  };
+}
 $('lTok').addEventListener('keyup', e => { if (e.key === 'Enter' || $('lTok').value.length === 4) $('lGo').click(); });
 $('lGo').onclick = async () => {
   const pin = $('lTok').value.trim(), email = adminMode ? $('lEmail').value.trim() : (IDENT || {}).email;
@@ -183,14 +217,25 @@ async function startProject(pid) {
   Object.keys(imgUrls).forEach(k => delete imgUrls[k]);
   const s = LS.get(skey(), { ST: {}, PEND: {}, SEQ: 0 }); ST = s.ST; PEND = s.PEND; SEQ = s.SEQ;
   byId = Object.fromEntries(P.doors.map(d => [d.id, d]));
-  screen('app'); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me();
-  $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
-  $('pmBtns').innerHTML = isPM() ? '<button class="pmb" id="bFrontSet">🔵 Määra front</button><button class="pmb" id="bAct">🧾 Akt</button><button id="bPset">⚙ Projekt</button><button id="bInv">✉ Kutsu</button>' : '';
-  if (isPM()) { $('bFrontSet').onclick = toggleFrontMode; $('bAct').onclick = actForm; $('bPset').onclick = () => projectForm(PROJ); $('bInv').onclick = () => inviteForm(PID); }
+  screen('app'); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
+  $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = shortFloor(f.n); b.title = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
+  $('bFrontSet').style.display = isPM() ? '' : 'none';
+  $('pmMenu').innerHTML = isPM() ? '<button id="mAct">🧾 Akt (kuuakt)</button><button id="mInv">✉ Kutsu kasutaja</button><button id="mUsers">👥 Kasutajad</button><button id="mPset">⚙ Projekti seaded</button><div class="msep"></div>' : '';
+  if (isPM()) { $('mAct').onclick = () => { closeMenu(); actForm(); }; $('mInv').onclick = () => { closeMenu(); inviteForm(PID); }; $('mUsers').onclick = () => { closeMenu(); usersForm(); }; $('mPset').onclick = () => { closeMenu(); projectForm(PROJ); }; }
+  setSide(false);
   render.done = 0; cur = P.floors[0].k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
 }
 $('logoBtn').onclick = goHome;
-$('bOut').onclick = () => logout();
+$('bFrontSet').onclick = () => toggleFrontMode();
+const shortFloor = n => { const m = String(n).match(/^(-?\d+)\.?\s*korrus/i); return m ? m[1] + '. korrus' : String(n).split(' (')[0]; };
+function closeMenu() { $('menu').classList.remove('open'); }
+$('bMenu').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('.mwrap')) closeMenu(); });
+$('bOut').onclick = () => { closeMenu(); logout(); };
+$('bHome').onclick = () => { closeMenu(); goHome(); };
+function setSide(on) { $('side').classList.toggle('open', on); $('bList').classList.toggle('act', on); if (on) list(); }
+$('bList').onclick = () => setSide(!$('side').classList.contains('open'));
+$('sX').onclick = () => setSide(false);
 
 // ---------- sünkroon ----------
 let syncing = false;
@@ -250,9 +295,13 @@ function matches(d) {
 }
 function renderFilters() {
   const nf = P.doors.filter(isFront).length;
-  const chip = (key, val, lab) => { const on = val === undefined ? F[key] : F[key].has(val); return `<button class="chip${on ? ' on' : ''}" data-k="${key}" data-v="${val === undefined ? '' : val}">${lab}</button>`; };
-  $('fbar').innerHTML = `<button id="bFront" class="front${F.front ? ' on' : ''}">Aktiivne front (${nf})</button>` +
-    chip('seis', 0, 'Paigaldamata') + chip('seis', 1, 'Osaliselt') + chip('seis', 2, 'Valmis') + chip('pass', 1, 'Läbipääs 1p') + chip('pass', 2, 'Läbipääs 2p') + chip('prob', undefined, 'Probleem / erineb') + chip('mine', undefined, 'Minu uksed') +
+  const cnt = fn => P.doors.filter(fn).length;
+  const COL = ['#d32f2f', '#f9a825', '#2e7d32'];
+  const chip = (key, val, lab, n, dot) => { const on = val === undefined ? F[key] : F[key].has(val); return `<button class="chip${on ? ' on' : ''}" data-k="${key}" data-v="${val === undefined ? '' : val}">${dot ? `<span class="d" style="background:${dot}"></span>` : ''}${lab}${n != null ? ` <b>${n}</b>` : ''}</button>`; };
+  $('fbar').innerHTML = `<button id="bFront" class="chip fr${F.front ? ' on' : ''}"><span class="d" style="background:#185fa5"></span>Aktiivne front <b>${nf}</b></button>` +
+    chip('seis', 0, 'Paigaldamata', cnt(d => state(d) === 0), COL[0]) + chip('seis', 1, 'Osaliselt', cnt(d => state(d) === 1), COL[1]) + chip('seis', 2, 'Valmis', cnt(d => state(d) === 2), COL[2]) +
+    chip('pass', 1, 'Läbipääs 1p', cnt(d => d.pass === 1), '#FFE600') + chip('pass', 2, 'Läbipääs 2p', cnt(d => d.pass === 2), '#FF6D00') +
+    chip('prob', undefined, 'Probleem / erineb', cnt(diff), '#8e24aa') + chip('mine', undefined, 'Minu uksed') +
     (anyFilter() ? '<button class="chip clr" id="fClr">✕ tühista</button>' : '');
   $('bFront').onclick = () => { if (!nf && !F.front) { toast('Ehitaja pole veel aktiivset fronti määranud.'); return; } F.front = !F.front; applyF(); };
   $('fbar').querySelectorAll('.chip[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; if (F[k] instanceof Set) { const v = +b.dataset.v; F[k].has(v) ? F[k].delete(v) : F[k].add(v); } else F[k] = !F[k]; applyF(); });
@@ -292,7 +341,7 @@ function stat() {
   const ds = floorDoors(); let v = 0, o = 0, a = 0, t = 0;
   ds.forEach(d => { const s = state(d); if (s === 2) v++; else if (s === 1) o++; const r = ST[d.id]; const ks = compKeys(d); t += ks.length; if (r) a += ks.filter(k => (r.inst || {})[k]).length; });
   const np = Object.keys(PEND).length;
-  $('stat').innerHTML = `Uksi ${ds.length} · valmis ${v} · osaliselt ${o} · komp. ${a}/${t} · ` + (online ? (np ? `<b style="color:#e65100">saatmata ${np}</b>` : '<span style="color:#2e7d32">● sünkroonis</span>') : `<b style="color:#c62828">● võrguühenduseta${np ? ', saatmata ' + np : ''}</b>`);
+  $('stat').innerHTML = `${v}/${ds.length} valmis · osal. ${o} · komp. ${a}/${t} · ` + (online ? (np ? `<b style="color:#e65100">saatmata ${np}</b>` : '<span style="color:#2e7d32">● sünkroonis</span>') : `<b style="color:#c62828">● võrguühenduseta${np ? ', saatmata ' + np : ''}</b>`);
 }
 function layout() {
   const W = img.clientWidth, H = img.clientHeight; if (!W || !P) return;
@@ -341,11 +390,17 @@ function layout() {
 // ---------- nimekiri ----------
 $('q').oninput = () => applyF();
 function list() {
+  if (!P) return;
   const col = ['#d32f2f', '#f9a825', '#2e7d32'], af = anyFilter();
-  const ds = P.doors.filter(d => af ? matches(d) : (d.f === cur || (d.f == null && cur === P.floors[0].k)));
-  const fl = k => (P.floors.find(f => f.k === k) || {}).n || 'plaanil märkimata';
-  $('list').innerHTML = (af ? `<div class="lhead">Leitud ${ds.length} ust${F.front ? ' · aktiivne front' : ''}</div>` : '') + ds.map(d => `<div class="row${selId === d.id ? ' sel' : ''}${isFront(d) ? ' fr' : ''}" data-id="${esc(d.id)}"><span class="n" style="background:${col[state(d)]}">${esc(d.nr)}</span><span><span class="t">${esc(d.tag)}</span> <span class="r">${esc(d.rooms)}</span>${af && d.f !== cur ? ' <span class="r">· ' + esc(fl(d.f).split(' (')[0]) + '</span>' : ''}${d.f == null && !af ? ' <span class="nomk">plaanil märkimata</span>' : ''}${ST[d.id] && ST[d.id].who ? ' <span class="r">· ' + esc(ST[d.id].who) + '</span>' : ''}</span></div>`).join('');
-  $('list').querySelectorAll('.row').forEach(r => holdify(r, r.dataset.id, () => { const d = byId[r.dataset.id]; if (d.f && d.f !== cur) { cur = d.f; render(); setTimeout(() => focusMk(d.id), 400); } else focusMk(d.id); openCard(d.id); }));
+  const onFloor = d => d.f === cur || (d.f == null && cur === P.floors[0].k);
+  const ds = P.doors.filter(d => onFloor(d) && (!af || matches(d)));
+  const fname = (P.floors.find(f => f.k === cur) || {}).n || '';
+  $('sTitle').textContent = shortFloor(fname) + ' · ' + ds.length + ' ust';
+  let other = '';
+  if (af) { const o = {}; P.doors.forEach(d => { if (!onFloor(d) && d.f && matches(d)) o[d.f] = (o[d.f] || 0) + 1; }); const ks = Object.keys(o); if (ks.length) other = `<div class="lhead">Teistel korrustel: ${ks.map(k => `<a href="#" data-fl="${esc(k)}">${esc(shortFloor((P.floors.find(f => f.k === k) || {}).n || k))} (${o[k]})</a>`).join(' · ')}</div>`; }
+  $('list').innerHTML = (af ? `<div class="lhead">Filtriga leitud ${ds.length}${F.front ? ' · aktiivne front' : ''}</div>` : '') + ds.map(d => `<div class="row${selId === d.id ? ' sel' : ''}${isFront(d) ? ' fr' : ''}" data-id="${esc(d.id)}"><span class="n" style="background:${col[state(d)]}">${esc(d.nr)}</span><span><span class="t">${esc(d.tag)}</span> <span class="r">${esc(d.rooms)}</span>${d.f == null ? ' <span class="nomk">plaanil märkimata</span>' : ''}${ST[d.id] && ST[d.id].who ? ' <span class="r">· ' + esc(ST[d.id].who) + '</span>' : ''}</span></div>`).join('') + other;
+  $('list').querySelectorAll('.row').forEach(r => holdify(r, r.dataset.id, () => { const d = byId[r.dataset.id]; if (innerWidth < 900) setSide(false); focusMk(d.id); openCard(d.id); }));
+  $('list').querySelectorAll('[data-fl]').forEach(a => a.onclick = e => { e.preventDefault(); cur = a.dataset.fl; render(); });
 }
 // pikk vajutus (1,5 s) = uks valmis
 function holdify(el, id, tap) {
@@ -429,7 +484,7 @@ function shrink(f) { return new Promise((res, rej) => { const u = URL.createObje
 
 // ---------- paigalduste tabel ----------
 $('dlg2').onclick = e => { if (e.target === $('dlg2')) $('dlg2').classList.remove('open'); };
-$('bTab').onclick = () => {
+$('bTab').onclick = () => { closeMenu();
   const rows = [];
   P.doors.forEach(d => { const r = ST[d.id]; if (!r) return; d.comps.forEach(([k, v]) => { if (r.inst && r.inst[k]) rows.push([r.inst[k], d.nr, d.tag, d.rooms, k, v, (r.act || {})[k] || '', r.who || '', r.prob || '', r.note || '']); }); if (r.done) rows.push([r.done, d.nr, d.tag, d.rooms, '(uks valmis)', '', '', r.who || '', r.prob || '', r.note || '']); });
   rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] - b[1]));
@@ -535,7 +590,7 @@ function printDoc(title, body) {
 }
 
 // --- aktiivse frondi määramine (projektijuht) ---
-function toggleFrontMode() { FRONT_MODE = !FRONT_MODE; FSEL.clear(); if (FRONT_MODE) P.doors.filter(isFront).forEach(d => FSEL.add(d.id)); frontBar(); layout(); }
+function toggleFrontMode() { FRONT_MODE = !FRONT_MODE; $('bFrontSet').classList.toggle('on', FRONT_MODE); FSEL.clear(); if (FRONT_MODE) P.doors.filter(isFront).forEach(d => FSEL.add(d.id)); frontBar(); layout(); }
 function frontBar() {
   const b = $('frontBar'); if (!FRONT_MODE) { b.style.display = 'none'; return; }
   b.style.display = 'flex';
@@ -549,7 +604,7 @@ function frontBar() {
       if (on.length) await rpc('set_front', { p_project: PID, p_doors: on, p_on: true });
       if (off.length) await rpc('set_front', { p_project: PID, p_doors: off, p_on: false });
       on.forEach(i => { rec(i).front = true; }); off.forEach(i => { rec(i).front = false; }); persist();
-      toast(`Front salvestatud: ${FSEL.size} ust (+${on.length} / −${off.length})`); FRONT_MODE = false; frontBar(); renderFilters(); layout(); list(); sync();
+      toast(`Front salvestatud: ${FSEL.size} ust (+${on.length} / −${off.length})`); FRONT_MODE = false; $('bFrontSet').classList.remove('on'); frontBar(); renderFilters(); layout(); list(); sync();
     } catch (e) { toast('Fronti ei saanud salvestada: ' + e.message); }
   };
 }
@@ -785,6 +840,9 @@ async function usersForm() {
 (async () => {
   const kutse = new URLSearchParams(location.search).get('kutse');
   if (kutse) return showInvite(kutse);
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get('type') === 'recovery' && hp.get('access_token')) return showReset(hp.get('access_token'));
+  if (hp.get('error_description')) { history.replaceState(null, '', location.pathname); return showLogin('Link ei kehti: ' + hp.get('error_description')); }
   if (AUTH && IDENT && AUTH.loginAt && Date.now() - AUTH.loginAt < SESSION_MS) {
     try { await token(); await afterLogin(IDENT.email); } catch (e) { showLogin(e.auth ? 'Logi uuesti sisse.' : ''); }
   } else showLogin();

@@ -163,6 +163,61 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 .thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{height:80px;border:1px solid #ccc;border-radius:4px}
 .lnk{word-break:break-all;background:#f4f7fb;border:1px solid #cfd8e3;border-radius:6px;padding:8px;font-size:13px}
 @media (max-width:900px){.frm{grid-template-columns:1fr}.hlogo{height:24px}}
+
+/* v3 kompaktne päis */
+header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:6px}
+.ttl{display:flex;flex-direction:column;min-width:0;margin-right:6px}
+.ttl h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl .stat{font-size:11px;color:#666;white-space:nowrap}
+.sp{flex:1}
+.seg{display:inline-flex;border:1px solid #c9c9c4;border-radius:8px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;border-right:1px solid #e3e3df;padding:6px 12px;background:#fff}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#e6f1fb;color:#0c447c;font-weight:600}
+.ib{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:8px;white-space:nowrap;flex:none}
+.ib.sq{width:36px;padding:0;justify-content:center}
+.ib.pri{background:#185fa5;color:#fff;border-color:#185fa5;font-weight:600}
+.ib.pri.on{background:#0c447c}
+.ib.act{background:#e6f1fb;border-color:#185fa5;color:#0c447c}
+.mwrap{position:relative;flex:none}
+.menu{display:none;position:absolute;right:0;top:40px;z-index:60;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);min-width:220px;padding:6px}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:9px 10px;background:none;font-size:14px}
+.menu button:hover{background:#f0f0ec}
+.menu .mh{padding:6px 10px 8px;color:#3063b3;font-weight:600;border-bottom:1px solid #eee;margin-bottom:4px}
+.menu .msep{border-top:1px solid #eee;margin:4px 0}
+.fbar .chips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:16px;padding:5px 11px;font-size:12px;background:#ebebe7;color:#1d1d1f}
+.chip b{font-weight:600;color:#666}
+.chip .d{width:9px;height:9px;border-radius:50%;flex:none}
+.chip.on{background:#e6f1fb;color:#0c447c;box-shadow:inset 0 0 0 1.5px #185fa5}
+.chip.on b{color:#185fa5}
+.chip.clr{background:#fff;box-shadow:inset 0 0 0 1px #c62828;color:#c62828}
+.chip.fr{font-weight:600}
+.main{display:block;position:relative}
+.planbox{height:calc(100vh - 100px)}
+.side{position:fixed;top:0;right:0;bottom:0;width:300px;height:auto;z-index:80;border-radius:0;border-width:0 0 0 1px;box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s}
+.side.open{transform:none}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #eee;font-size:14px}
+.side .list{font-size:13px}
+@media (max-width:900px){
+ header.top{flex-wrap:wrap}
+ .hlogo{height:48px!important}
+ .ttl{order:4;width:100%;flex:none;flex-direction:row;align-items:baseline;gap:8px;margin:0}
+ .ttl .stat{overflow:hidden;text-overflow:ellipsis}
+ .sp{display:block!important;flex:1}
+ .ttl h1{font-size:15px}
+ .tx{display:none}
+ .ib{padding:0 10px;height:38px}
+ .seg{order:5;width:100%;overflow-x:auto}
+ .seg button{flex:1;padding:8px 10px}
+ .planbox{height:calc(100vh - 215px)}
+ .side{width:100%;top:auto;height:70vh;border-radius:14px 14px 0 0;border-width:1px 0 0;transform:translateY(105%)}
+ .side .list{max-height:none}
+ .fbar .chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px}
+ .fbar input{flex:1 1 100%}
+ .chip{flex:none;padding:7px 12px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -173,7 +228,7 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 <button id="lGo" class="okb">Logi sisse</button></div>
 <div id="lAdmin" style="display:none"><label>E-post</label><input id="lEmail" type="email" autocapitalize="off" autocorrect="off"></div>
 <div id="lMsg" class="lmsg"></div>
-<div class="lfoot"><a href="#" id="lSwitch"></a></div>
+<div class="lfoot"><a href="#" id="lSwitch"></a><br><a href="#" id="lForgot">Unustasid PIN-i?</a></div>
 </div></div>
 <div id="invite" class="scr" style="display:none"><div class="card lcard">
 <img src="logo.png" alt="LukuExpert" class="biglogo">
@@ -183,6 +238,14 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 <button id="iGo" class="okb">Salvesta ja logi sisse</button></div>
 <div id="iMsg" class="lmsg"></div>
 </div></div>
+<div id="reset" class="scr" style="display:none"><div class="card lcard">
+<img src="logo.png" alt="LukuExpert" class="biglogo">
+<div class="hello">Uue PIN-i loomine</div>
+<label>Uus 4-kohaline PIN</label><input id="rPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="pinin" placeholder="••••">
+<label>Korda PIN-i</label><input id="rPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="pinin" placeholder="••••">
+<button id="rGo" class="okb">Salvesta uus PIN</button>
+<div id="rMsg" class="lmsg"></div>
+</div></div>
 <div id="home" class="scr" style="display:none"><div class="wrap">
 <div class="hhead"><img src="logo.png" alt="LukuExpert" class="hlogo"><span style="flex:1"></span><span id="hUser" class="huser"></span><button id="hOut" title="Logi välja">⎋</button></div>
 <div class="hbar"><h2 style="margin:0">Projektid</h2><span style="flex:1"></span><span id="hPm"></span></div>
@@ -190,26 +253,33 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 </div></div>
 <div id="app" style="display:none">
 <div class="wrap">
-<header>
-<img src="logo.png" alt="LukuExpert" class="hlogo" id="logoBtn" title="Projektid"><h1 id="title">Paigaldusplaan</h1>
-<div class="btns" id="floors"></div>
-<span class="stat" id="stat"></span>
-<span style="flex:1"></span>
-<span id="uName" class="huser"></span>
-<span id="pmBtns" class="btns"></span>
-<button id="bPick">📦 Komplekteerimine</button>
-<button id="bCal">📅 Kalender</button>
-<button id="bTab">Paigaldused</button>
-<button id="bOut" title="Logi välja">⎋</button>
+<header class="top">
+<img src="logo.png" alt="LukuExpert" class="hlogo" id="logoBtn" title="Projektid">
+<div class="ttl"><h1 id="title">Paigaldusplaan</h1><span class="stat" id="stat"></span></div>
+<div class="seg" id="floors"></div>
+<span class="sp"></span>
+<button id="bFrontSet" class="ib pri" style="display:none" title="Määra aktiivne front">◎ <span class="tx">Määra front</span></button>
+<button id="bPick" class="ib" title="Komplekteerimine">📦 <span class="tx">Komplekteerimine</span></button>
+<button id="bCal" class="ib sq" title="Kalender ja päevaraport">📅</button>
+<button id="bList" class="ib" title="Ustenimekiri">☰ <span class="tx">Uksed</span></button>
+<div class="mwrap"><button id="bMenu" class="ib" title="Rohkem">⋯ <span class="tx">Rohkem</span></button>
+<div class="menu" id="menu">
+<div class="mh" id="uName"></div>
+<div id="pmMenu"></div>
+<button id="bTab">📋 Paigaldused (tabel)</button>
+<button id="bHome">🏠 Projektid</button>
+<button id="bOut">⎋ Logi välja</button>
+</div></div>
 </header>
 <div id="frontBar" class="frontbar" style="display:none"></div>
-<div class="fbar"><input id="q" placeholder="Otsi: tootekood (nt 580), tähis, ruum…" autocomplete="off"><span id="fbar" style="display:contents"></span></div>
+<div class="fbar"><input id="q" type="search" placeholder="Otsi: 580, VU-1, ruum…" autocomplete="off"><span id="fbar" class="chips"></span></div>
 <div class="main">
 <div class="planbox" id="pb">
 <div class="zoom"><button id="zIn" title="Suurenda">+</button><button id="zOut" title="Vähenda">−</button><button id="zFit" title="Kogu plaan">⤢</button></div>
 <div class="plan" id="plan"><img id="img" alt="korruseplaan"><svg class="lines" id="svg"></svg><div id="mks"></div></div>
 </div>
-<div class="side">
+<div class="side" id="side">
+<div class="shead"><b id="sTitle">Uksed</b><button class="xcl" id="sX" title="Sulge">×</button></div>
 <div class="list" id="list"></div>
 <div class="legend">
 <div><i style="background:#d32f2f"></i>paigaldamata <i style="background:#f9a825"></i>osaliselt <i style="background:#2e7d32"></i>valmis</div>
@@ -229,6 +299,6 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="app.js"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
