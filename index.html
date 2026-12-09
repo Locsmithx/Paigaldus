@@ -92,6 +92,45 @@ label.ck input{width:22px;height:22px}
  .zoom button{width:40px;height:34px;font-size:18px}
  button{padding:7px 12px}
 }
+
+.fbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:0 0 6px}
+.fbar input{flex:1 1 160px;min-width:140px;padding:6px 8px;border:1px solid #bbb;border-radius:6px;font:inherit}
+.chip{border-radius:16px;padding:4px 10px;font-size:12px;background:#fff}
+.chip.on{background:#1d1d1f;color:#fff}
+.chip.clr{border-color:#c62828;color:#c62828}
+button.front{font-weight:700;font-size:14px;padding:6px 14px;border:2px solid #1565c0;color:#1565c0;background:#fff;border-radius:8px}
+button.front.on{background:#1565c0;color:#fff}
+.mk.dim,.anc.dim{opacity:.18}
+.mk{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.mk.hold::after{content:'';position:absolute;inset:-9px;border-radius:9px;border:3px solid #2e7d32;clip-path:inset(0 100% 0 0);animation:hp 1.32s linear forwards}
+@keyframes hp{to{clip-path:inset(0 0 0 0)}}
+.row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row.hold{background:linear-gradient(90deg,#a5d6a7 50%,transparent 50%);background-size:200% 100%;background-position:100% 0;animation:rf 1.32s linear forwards}
+@keyframes rf{to{background-position:0 0}}
+.row.fr{border-left:4px solid #1565c0}
+.lhead{padding:4px 6px;font-weight:600;background:#f4f7fb;border-bottom:1px solid #e3e8ef}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(150%);background:#1d1d1f;color:#fff;padding:10px 14px;border-radius:10px;z-index:300;transition:transform .2s;max-width:92vw;font-size:14px;display:flex;gap:10px;align-items:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+#toast button{background:#fff;color:#1d1d1f;font-weight:700}
+.xcl{float:right;border:none;font-size:20px;background:none;padding:0 4px}
+.lockb{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:6px;padding:7px 9px;margin:6px 0;font-weight:600}
+.lockb button{margin-left:6px}
+.frtag{font-size:11px;background:#1565c0;color:#fff;border-radius:4px;padding:2px 6px;vertical-align:middle}
+.hit{background:#fff59d;padding:0 2px;border-radius:3px}
+.phb{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
+.phb label{cursor:pointer;border:1px solid #c9c9c4;border-radius:8px;padding:8px 12px;background:#fff}
+.phb .cam{flex:1;text-align:center;font-size:17px;font-weight:700;background:#1d1d1f;color:#fff;border-color:#1d1d1f;padding:12px}
+button.okb{font-size:17px;font-weight:700;padding:12px 30px;background:#1d1d1f;color:#fff;border-color:#1d1d1f;width:100%}
+button.okb.saved{background:#2e7d32;border-color:#2e7d32}
+.calh{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cw{text-align:center;font-size:11px;color:#777}
+.cd{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;background:#fafafa}
+.cd small{font-size:10px;background:#1565c0;color:#fff;border-radius:8px;padding:0 5px;margin-top:2px}
+.cd.has{background:#fff;border-color:#1565c0;font-weight:700}
+.cd.td{outline:2px solid #f9a825}
+.cd:disabled{opacity:.5}
+pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:10px;max-height:60vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -109,23 +148,26 @@ label.ck input{width:22px;height:22px}
 <span class="stat" id="stat"></span>
 <span style="flex:1"></span>
 <select id="who" title="Paigaldaja"></select>
+<button id="bCal">📅 Kalender</button>
 <button id="bTab">Paigaldused</button>
 <button id="bOut" title="Logi välja">⎋</button>
 </header>
+<div class="fbar"><input id="q" placeholder="Otsi: tootekood (nt 580), tähis, ruum…" autocomplete="off"><span id="fbar" style="display:contents"></span></div>
 <div class="main">
 <div class="planbox" id="pb">
 <div class="zoom"><button id="zIn" title="Suurenda">+</button><button id="zOut" title="Vähenda">−</button><button id="zFit" title="Kogu plaan">⤢</button></div>
 <div class="plan" id="plan"><img id="img" alt="korruseplaan"><svg class="lines" id="svg"></svg><div id="mks"></div></div>
 </div>
 <div class="side">
-<input id="q" placeholder="Otsi (tähis, ruum, toode)…">
 <div class="list" id="list"></div>
 <div class="legend">
 <div><i style="background:#d32f2f"></i>paigaldamata <i style="background:#f9a825"></i>osaliselt <i style="background:#2e7d32"></i>valmis</div>
 <div><i style="background:#fff;outline:3px solid #8e24aa"></i>tegelik toode erineb / probleem</div>
 <div><i style="background:#fff;box-shadow:0 0 0 3px #FFE600"></i>kollane välisring = läbipääs 1p</div>
 <div><i style="background:#fff;box-shadow:0 0 0 3px #FF6D00"></i>oranž välisring = läbipääs 2p</div>
+<div><i style="background:#fff;box-shadow:0 0 0 3px #1565c0"></i>sinine raam = aktiivne front</div>
 <div><i style="background:#fff;border-style:dashed"></i>asukoht ligikaudne</div>
+<div style="margin-top:4px">Hoia numbrit 1,5 s = uks valmis</div>
 </div>
 </div>
 </div>
@@ -133,6 +175,8 @@ label.ck input{width:22px;height:22px}
 </div>
 <div class="dlg" id="dlg"><div class="card" id="card"></div></div>
 <div class="dlg" id="dlgWho"><div class="card" style="max-width:360px;min-height:0;margin-top:20vh"><h2>Kes paigaldab?</h2><div class="sub">Vali oma nimi. Valik jääb sellesse telefoni meelde.</div><div id="whoBtns" style="display:grid;gap:8px;margin-top:10px"></div></div></div>
+<div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
+<div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
 <script src="app.js"></script>
 </body>

@@ -54,6 +54,33 @@ async function fileUrlAsync(f) {
 }
 const listProjects = async () => (await projFetch('projects.json')).json();
 
+async function sha(t) {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t + '|lukuexpert')); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { return null; }
+}
+async function checkPin(pin) {
+  const h = LS.get('pinh', null);
+  if (h) return (await sha(pin)) === h;
+  try { await authReq('password', { email: LOGIN_EMAIL, password: pin + '-luku' }); LS.set('pinh', await sha(pin)); return true; } catch (e) { return false; }
+}
+function askPin(title) {
+  return new Promise(res => {
+    $('pinTitle').textContent = title; $('pinIn').value = ''; $('pinMsg').textContent = ''; $('dlgPin').classList.add('open'); setTimeout(() => $('pinIn').focus(), 50);
+    const done = v => { $('dlgPin').classList.remove('open'); $('pinOk').onclick = $('pinNo').onclick = null; $('pinIn').onkeyup = null; res(v); };
+    const go = async () => { if (await checkPin($('pinIn').value.trim())) done(true); else { $('pinMsg').textContent = 'Vale PIN'; $('pinIn').value = ''; } };
+    $('pinOk').onclick = go; $('pinNo').onclick = () => done(false);
+    $('pinIn').onkeyup = e => { if (e.key === 'Enter' || $('pinIn').value.length === 4) go(); };
+  });
+}
+function toast(msg, btn, fn, ms = 5000) {
+  const t = $('toast'); clearTimeout(toast.t);
+  t.innerHTML = esc(msg) + (btn ? ` <button id="toastB">${esc(btn)}</button>` : ''); t.classList.add('on');
+  if (btn) $('toastB').onclick = () => { t.classList.remove('on'); fn(); };
+  toast.t = setTimeout(() => t.classList.remove('on'), ms);
+}
+const me = () => $('who').value;
+const fmtD = iso => { const [y, m, d] = String(iso).split('-'); return (+d) + '.' + (+m) + '.' + String(y).slice(2); };
+
 function showLogin(msg) {
   $('app').style.display = 'none'; $('login').style.display = 'flex';
   $('lMsg').textContent = msg || ''; setTimeout(() => $('lTok').focus(), 50);
@@ -64,7 +91,7 @@ $('lGo').onclick = async () => {
   if (!/^[0-9]{4}$/.test(pin)) { $('lMsg').textContent = 'Sisesta 4-kohaline PIN.'; return; }
   if ($('lGo').disabled) return; $('lGo').disabled = true;
   $('lMsg').textContent = 'Logib sisse…';
-  try { await authReq('password', { email, password: pw }); $('lTok').value = ''; pickProject(await listProjects()); }
+  try { await authReq('password', { email, password: pw }); LS.set('pinh', await sha(pin)); $('lTok').value = ''; pickProject(await listProjects()); }
   catch (e) { $('lTok').value = ''; $('lMsg').textContent = e.auth ? 'Vale PIN.' : 'Ühendus puudub: ' + e.message; }
   $('lGo').disabled = false;
 };
@@ -127,7 +154,7 @@ async function sync() {
     let changed = false;
     rows.forEach(row => { SEQ = Math.max(SEQ, row.seq); if (!PEND[row.door_id]) { ST[row.door_id] = row.rec; changed = true; } });
     online = true; persist();
-    if (changed && !$('dlg').classList.contains('open')) { layout(); list(); }
+    if (changed && !$('dlg').classList.contains('open')) { renderFilters(); layout(); list(); }
     stat();
   } catch (e) { online = false; if (e.auth && !AUTH) showLogin('Logi uuesti sisse.'); console.warn(e); stat(); }
   syncing = false;
@@ -143,6 +170,32 @@ function touch(id) {
 const compKeys = d => d.comps.map(c => c[0]);
 function state(d) { const r = ST[d.id]; const ks = compKeys(d); if (!ks.length) return r && r.done ? 2 : 0; const n = r ? ks.filter(k => (r.inst || {})[k]).length : 0; return n === 0 ? 0 : (n === ks.length ? 2 : 1); }
 function diff(d) { const r = ST[d.id]; if (!r) return false; return !!(r.prob && r.prob.trim()) || Object.values(r.act || {}).some(v => v && String(v).trim()); }
+const isFront = d => !!(ST[d.id] && ST[d.id].front);
+const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.\/]/g, '');
+const F = { front: false, seis: new Set(), pass: new Set(), prob: false, mine: false };
+const qv = () => norm($('q').value);
+const anyFilter = () => F.front || F.seis.size || F.pass.size || F.prob || F.mine || !!qv();
+function hayOf(d) { const r = ST[d.id] || {}; return norm([d.tag, d.rooms, ...d.comps.map(c => c[1]), ...Object.values(r.act || {})].join(' ')); }
+function matches(d) {
+  if (F.front && !isFront(d)) return false;
+  if (F.seis.size && !F.seis.has(state(d))) return false;
+  if (F.pass.size && !F.pass.has(d.pass || 0)) return false;
+  if (F.prob && !diff(d)) return false;
+  if (F.mine) { const r = ST[d.id] || {}; const m = me(); if (!m || !(r.who === m || Object.values(r.instWho || {}).includes(m) || r.probWho === m || r.noteWho === m)) return false; }
+  const q = qv(); if (q && !hayOf(d).includes(q)) return false;
+  return true;
+}
+function renderFilters() {
+  const nf = P.doors.filter(isFront).length;
+  const chip = (key, val, lab) => { const on = val === undefined ? F[key] : F[key].has(val); return `<button class="chip${on ? ' on' : ''}" data-k="${key}" data-v="${val === undefined ? '' : val}">${lab}</button>`; };
+  $('fbar').innerHTML = `<button id="bFront" class="front${F.front ? ' on' : ''}">Aktiivne front (${nf})</button>` +
+    chip('seis', 0, 'Paigaldamata') + chip('seis', 1, 'Osaliselt') + chip('seis', 2, 'Valmis') + chip('pass', 1, 'Läbipääs 1p') + chip('pass', 2, 'Läbipääs 2p') + chip('prob', undefined, 'Probleem / erineb') + chip('mine', undefined, 'Minu uksed') +
+    (anyFilter() ? '<button class="chip clr" id="fClr">✕ tühista</button>' : '');
+  $('bFront').onclick = () => { if (!nf && !F.front) { toast('Ehitaja pole veel aktiivset fronti määranud.'); return; } F.front = !F.front; applyF(); };
+  $('fbar').querySelectorAll('.chip[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; if (F[k] instanceof Set) { const v = +b.dataset.v; F[k].has(v) ? F[k].delete(v) : F[k].add(v); } else F[k] = !F[k]; applyF(); });
+  const c = $('fClr'); if (c) c.onclick = () => { F.front = F.prob = F.mine = false; F.seis.clear(); F.pass.clear(); $('q').value = ''; applyF(); };
+}
+function applyF() { renderFilters(); layout(); list(); }
 
 // ---------- plaan ----------
 const img = $('img'), plan = $('plan'), pb = $('pb'), mks = $('mks'), svg = $('svg');
@@ -169,7 +222,7 @@ function render() {
   [...$('floors').children].forEach(b => b.classList.toggle('on', b.dataset.k === cur));
   const f = P.floors.find(x => x.k === cur);
   img.onload = () => { if (!render.done && pb.clientWidth < 900 && img.naturalWidth) { render.done = 1; zoom = Math.max(1, Math.min(8, pb.clientHeight / (fitW() * img.naturalHeight / img.naturalWidth))); } setZoom(zoom); }; fileUrlAsync(f.img).then(u => { img.src = u; }).catch(e => { $('stat').textContent = 'Plaani ei saanud laadida: ' + e.message; });
-  list(); stat();
+  renderFilters(); list(); stat();
 }
 function stat() {
   if (!P) return;
@@ -209,63 +262,103 @@ function layout() {
     p.x = best.x; p.y = best.y; p.line = best.R > 1.15 * h;
     placed.push({ x: p.x, y: p.y, w: p.w, h }); if (p.line) lines.push([{ x: p.x, y: p.y }, { x: p.ax, y: p.ay }]);
   });
-  let sv = '', hm = '';
+  let sv = '', hm = ''; const af = anyFilter();
   ds.forEach(p => {
     const d = p.d, s = state(d);
-    if (p.line) sv += `<line x1="${p.x}" y1="${p.y}" x2="${p.ax}" y2="${p.ay}" stroke="#333" stroke-width="1.2"/>`;
-    hm += `<div class="anc" style="left:${p.ax}px;top:${p.ay}px"></div><div class="mk s${s}${d.pass ? ' p1' : ''}${diff(d) ? ' diff' : ''}${d.how === 'approx' ? ' approx' : ''}${selId === d.id ? ' sel' : ''}" data-id="${esc(d.id)}" title="${esc(d.tag + ' · ' + d.rooms)}" style="left:${p.x}px;top:${p.y}px;height:${h}px;min-width:${h}px;font-size:${fs}px">${esc(d.nr)}</div>`;
+    if (p.line) sv += `<line x1="${p.x}" y1="${p.y}" x2="${p.ax}" y2="${p.ay}" stroke="#333" stroke-width="1.2"${af && !matches(d) ? ' opacity="0.2"' : ''}/>`;
+    const rings = []; if (d.pass === 1) rings.push('#FFE600'); if (d.pass === 2) rings.push('#FF6D00'); if (isFront(d)) rings.push('#1565c0');
+    const sh = rings.map((c, i) => `0 0 0 ${4 * (i + 1)}px ${c}`).join(',');
+    const dim = af && !matches(d);
+    hm += `<div class="anc${dim ? ' dim' : ''}" style="left:${p.ax}px;top:${p.ay}px"></div><div class="mk s${s}${diff(d) ? ' diff' : ''}${d.how === 'approx' ? ' approx' : ''}${selId === d.id ? ' sel' : ''}${dim ? ' dim' : ''}" data-id="${esc(d.id)}" title="${esc(d.tag + ' · ' + d.rooms)}" style="left:${p.x}px;top:${p.y}px;height:${h}px;min-width:${h}px;font-size:${fs}px${sh ? ';box-shadow:' + sh : ''}">${esc(d.nr)}</div>`;
   });
   svg.innerHTML = sv; mks.innerHTML = hm;
-  mks.querySelectorAll('.mk').forEach(m => m.onclick = () => openCard(m.dataset.id));
+  mks.querySelectorAll('.mk').forEach(m => holdify(m, m.dataset.id, () => openCard(m.dataset.id)));
 }
 
 // ---------- nimekiri ----------
-$('q').oninput = list;
+$('q').oninput = () => applyF();
 function list() {
-  const t = $('q').value.trim().toLowerCase(), col = ['#d32f2f', '#f9a825', '#2e7d32'];
-  const ds = P.doors.filter(d => (d.f === cur || (d.f == null && cur === P.floors[0].k)) && (!t || (d.tag + ' ' + d.rooms + ' ' + d.comps.map(c => c[1]).join(' ')).toLowerCase().includes(t)));
-  $('list').innerHTML = ds.map(d => `<div class="row${selId === d.id ? ' sel' : ''}" data-id="${esc(d.id)}"><span class="n" style="background:${col[state(d)]}">${esc(d.nr)}</span><span><span class="t">${esc(d.tag)}</span> <span class="r">${esc(d.rooms)}</span>${d.f == null ? ' <span class="nomk">plaanil märkimata</span>' : ''}${ST[d.id] && ST[d.id].who ? ' <span class="r">· ' + esc(ST[d.id].who) + '</span>' : ''}</span></div>`).join('');
-  $('list').querySelectorAll('.row').forEach(r => r.onclick = () => { focusMk(r.dataset.id); openCard(r.dataset.id); });
+  const col = ['#d32f2f', '#f9a825', '#2e7d32'], af = anyFilter();
+  const ds = P.doors.filter(d => af ? matches(d) : (d.f === cur || (d.f == null && cur === P.floors[0].k)));
+  const fl = k => (P.floors.find(f => f.k === k) || {}).n || 'plaanil märkimata';
+  $('list').innerHTML = (af ? `<div class="lhead">Leitud ${ds.length} ust${F.front ? ' · aktiivne front' : ''}</div>` : '') + ds.map(d => `<div class="row${selId === d.id ? ' sel' : ''}${isFront(d) ? ' fr' : ''}" data-id="${esc(d.id)}"><span class="n" style="background:${col[state(d)]}">${esc(d.nr)}</span><span><span class="t">${esc(d.tag)}</span> <span class="r">${esc(d.rooms)}</span>${af && d.f !== cur ? ' <span class="r">· ' + esc(fl(d.f).split(' (')[0]) + '</span>' : ''}${d.f == null && !af ? ' <span class="nomk">plaanil märkimata</span>' : ''}${ST[d.id] && ST[d.id].who ? ' <span class="r">· ' + esc(ST[d.id].who) + '</span>' : ''}</span></div>`).join('');
+  $('list').querySelectorAll('.row').forEach(r => holdify(r, r.dataset.id, () => { const d = byId[r.dataset.id]; if (d.f && d.f !== cur) { cur = d.f; render(); setTimeout(() => focusMk(d.id), 400); } else focusMk(d.id); openCard(d.id); }));
+}
+// pikk vajutus (1,5 s) = uks valmis
+function holdify(el, id, tap) {
+  let t = null, fired = false, moved = false, sx = 0, sy = 0;
+  const cancel = () => { clearTimeout(t); t = null; el.classList.remove('hold'); };
+  el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; fired = moved = false; sx = e.clientX; sy = e.clientY;
+    const hc = setTimeout(() => { if (t) el.classList.add('hold'); }, 180); t = setTimeout(() => { fired = true; clearTimeout(hc); cancel(); quickDone(id); }, 1500);
+  });
+  el.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; cancel(); } });
+  el.addEventListener('pointerup', () => { const was = !!t; cancel(); if (!fired && !moved && was) tap(); });
+  el.addEventListener('pointerleave', cancel); el.addEventListener('pointercancel', () => { moved = true; cancel(); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+function quickDone(id) {
+  const d = byId[id]; const ks = compKeys(d);
+  if (state(d) === 2) { toast(`Uks ${d.nr} (${d.tag}) on juba valmis.`); return; }
+  const r = rec(id); r.inst = r.inst || {}; r.instTs = r.instTs || {}; r.instWho = r.instWho || {};
+  const added = [], now = Date.now();
+  if (!ks.length) { r.done = today(); r.doneWho = me(); added.push('__done'); }
+  ks.forEach(k => { if (!r.inst[k]) { r.inst[k] = today(); r.instTs[k] = now; r.instWho[k] = me(); added.push(k); } });
+  touch(id); layout(); list(); stat(); try { navigator.vibrate && navigator.vibrate(80); } catch (e) { }
+  toast(`Uks ${d.nr} (${d.tag}) märgitud valmis`, 'Võta tagasi', () => {
+    const rr = rec(id), t2 = Date.now();
+    added.forEach(k => { if (k === '__done') rr.done = ''; else { delete rr.inst[k]; rr.instTs[k] = t2; delete rr.instWho[k]; } });
+    touch(id); layout(); list(); stat();
+  });
 }
 function focusMk(id) { const d = byId[id]; if (!d || d.f !== cur) return; pb.scrollLeft = d.x / 100 * img.clientWidth - pb.clientWidth / 2; pb.scrollTop = d.y / 100 * img.clientHeight - pb.clientHeight / 2; }
 
 // ---------- ukse kaart ----------
 $('dlg').onclick = e => { if (e.target === $('dlg')) closeCard(); };
-function closeCard() { $('dlg').classList.remove('open'); selId = null; layout(); list(); stat(); }
+function closeCard() { $('dlg').classList.remove('open'); selId = null; renderFilters(); layout(); list(); stat(); }
 const blobCache = {};
 const photoSrc = p => p.startsWith('data:') ? p : (blobCache[p] || '');
 async function loadPhoto(p) {
   if (p.startsWith('data:') || blobCache[p]) return;
   try { const r = await sbFetch('/storage/v1/object/authenticated/photos/' + p.replace(/^sb:/, '')); blobCache[p] = URL.createObjectURL(await r.blob()); } catch (e) { }
 }
+const unlocked = {};
 function openCard(id) {
   selId = id; const d = byId[id]; const r = ST[id] || { inst: {}, act: {}, photos: [] };
+  const locked = state(d) === 2 && !unlocked[id], dis = locked ? ' disabled' : '';
+  const q = qv(), hit = v => q && norm(v).includes(q);
   const opts = sel => '<option value="">–</option>' + (P.installers || []).map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + (sel && !(P.installers || []).includes(sel) ? `<option selected>${esc(sel)}</option>` : '');
-  let h = `<h2>${esc(d.tag)} · nr ${esc(d.nr)}</h2><div class="sub">Ruumid ${esc(d.rooms)} · ${esc(d.kor)}${d.rp ? ' · rendipind ' + esc(d.rp) : ''}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>`;
+  let h = `<button class="xcl" id="xcl">✕</button><h2>${esc(d.tag)} · nr ${esc(d.nr)}${isFront(d) ? ' <span class="frtag">aktiivne front</span>' : ''}</h2><div class="sub">Ruumid ${esc(d.rooms)} · ${esc(d.kor)}${d.rp ? ' · rendipind ' + esc(d.rp) : ''}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>`;
+  if (locked) h += `<div class="lockb">🔒 Uks on valmis – muutmiseks <button id="unl">sisesta PIN</button></div>`;
   if (d.chk && d.chk !== 'OK') h += `<div class="warn"><b>Kontrollida:</b> ${esc(d.chk)}</div>`;
   if (d.comps.length) {
     h += `<table class="ct"><tr><th>Komponent</th><th>Planeeritud</th><th>Tegelik (tühi = sama)</th><th>Paig.</th></tr>`;
-    d.comps.forEach(([k, v], i) => { const dt = (r.inst || {})[k] || ''; h += `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td><td><input type="text" data-act="${i}" value="${esc((r.act || {})[k] || '')}"></td><td><label class="ck"><input type="checkbox" data-inst="${i}" ${dt ? 'checked' : ''}><span class="dt">${esc(dt)}</span></label></td></tr>`; });
-    h += `</table><div class="act" style="justify-content:flex-start"><button id="allBtn">Märgi kõik paigaldatuks (täna)</button></div>`;
-  } else h += `<div class="warn">Lukustuse komponente spetsis pole (nt tõstuks / lükanduks). <label><input type="checkbox" id="doneC" ${r.done ? 'checked' : ''}> Uks valmis</label></div>`;
-  h += `<div class="f"><label>Paigaldaja</label><select id="fWho">${opts(r.who || $('who').value)}</select><label>Probleem / vajab tähelepanu</label><textarea id="fProb" rows="2">${esc(r.prob || '')}</textarea><label>Märkus</label><textarea id="fNote" rows="2">${esc(r.note || '')}</textarea><label>Pildid</label><div><input type="file" id="fPh" accept="image/*" multiple><div class="ph" id="phs"></div></div></div>`;
+    d.comps.forEach(([k, v], i) => { const dt = (r.inst || {})[k] || ''; h += `<tr><td>${esc(k)}</td><td><b${hit(v) ? ' class="hit"' : ''}>${esc(v)}</b></td><td><input type="text" data-act="${i}" value="${esc((r.act || {})[k] || '')}"${dis}></td><td><label class="ck"><input type="checkbox" data-inst="${i}" ${dt ? 'checked' : ''}${dis}><span class="dt">${dt ? esc(fmtD(dt)) : ''}</span></label></td></tr>`; });
+    h += `</table>${locked ? '' : '<div class="act" style="justify-content:flex-start"><button id="allBtn">Märgi kõik paigaldatuks (täna)</button></div>'}`;
+  } else h += `<div class="warn">Lukustuse komponente spetsis pole (nt tõstuks / lükanduks). <label><input type="checkbox" id="doneC" ${r.done ? 'checked' : ''}${dis}> Uks valmis</label></div>`;
+  h += `<div class="phb"><label class="cam">📷 Tee pilt<input type="file" id="fCam" accept="image/*" capture="environment" hidden></label><label class="gal">Lisa galeriist<input type="file" id="fPh" accept="image/*" multiple hidden></label></div><div class="ph" id="phs"></div>`;
+  h += `<div class="f"><label>Paigaldaja</label><select id="fWho"${dis}>${opts(r.who || me())}</select><label>Probleem / vajab tähelepanu</label><textarea id="fProb" rows="2">${esc(r.prob || '')}</textarea><label>Märkus</label><textarea id="fNote" rows="2">${esc(r.note || '')}</textarea></div>`;
   h += `<table style="margin-top:10px">${d.info.map(([a, b]) => `<tr><th style="width:150px">${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</table>`;
-  h += `<div class="act"><button id="cls" class="on">Sulge</button></div>`;
+  h += `<div class="act"><button id="cls" class="okb">Kinnita</button></div>`;
   $('card').innerHTML = h; $('dlg').classList.add('open');
   const C = $('card');
-  C.querySelectorAll('[data-inst]').forEach(c => c.onchange = () => { const k = d.comps[+c.dataset.inst][0]; const rr = rec(id); rr.inst = rr.inst || {}; rr.instTs = rr.instTs || {}; if (c.checked) rr.inst[k] = today(); else delete rr.inst[k]; rr.instTs[k] = Date.now(); c.parentNode.querySelector('.dt').textContent = rr.inst[k] || ''; touch(id); });
-  C.querySelectorAll('[data-act]').forEach(c => c.onchange = () => { const k = d.comps[+c.dataset.act][0]; const rr = rec(id); rr.act = rr.act || {}; rr.actTs = rr.actTs || {}; if (c.value.trim()) rr.act[k] = c.value.trim(); else delete rr.act[k]; rr.actTs[k] = Date.now(); touch(id); });
-  const ab = C.querySelector('#allBtn'); if (ab) ab.onclick = () => { const rr = rec(id); rr.inst = rr.inst || {}; rr.instTs = rr.instTs || {}; d.comps.forEach(([k]) => { if (!rr.inst[k]) { rr.inst[k] = today(); rr.instTs[k] = Date.now(); } }); touch(id); openCard(id); };
-  const dc = C.querySelector('#doneC'); if (dc) dc.onchange = () => { rec(id).done = dc.checked ? today() : ''; touch(id); };
+  const un = C.querySelector('#unl'); if (un) un.onclick = async () => { if (await askPin('Valmis ukse muutmine')) { unlocked[id] = true; openCard(id); } };
+  C.querySelectorAll('[data-inst]').forEach(c => c.onchange = () => { const k = d.comps[+c.dataset.inst][0]; const rr = rec(id); rr.inst = rr.inst || {}; rr.instTs = rr.instTs || {}; rr.instWho = rr.instWho || {}; if (c.checked) { rr.inst[k] = today(); rr.instWho[k] = me(); } else { delete rr.inst[k]; delete rr.instWho[k]; } rr.instTs[k] = Date.now(); c.parentNode.querySelector('.dt').textContent = rr.inst[k] ? fmtD(rr.inst[k]) : ''; touch(id); });
+  C.querySelectorAll('[data-act]').forEach(c => c.onchange = () => { const k = d.comps[+c.dataset.act][0]; const rr = rec(id); rr.act = rr.act || {}; rr.actTs = rr.actTs || {}; if (c.value.trim()) rr.act[k] = c.value.trim(); else delete rr.act[k]; rr.actTs[k] = Date.now(); rr.actDate = today(); rr.actWho = me(); touch(id); });
+  const ab = C.querySelector('#allBtn'); if (ab) ab.onclick = () => { const rr = rec(id); rr.inst = rr.inst || {}; rr.instTs = rr.instTs || {}; rr.instWho = rr.instWho || {}; d.comps.forEach(([k]) => { if (!rr.inst[k]) { rr.inst[k] = today(); rr.instTs[k] = Date.now(); rr.instWho[k] = me(); } }); touch(id); unlocked[id] = true; openCard(id); };
+  const dc = C.querySelector('#doneC'); if (dc) dc.onchange = () => { const rr = rec(id); rr.done = dc.checked ? today() : ''; rr.doneWho = me(); touch(id); };
   C.querySelector('#fWho').onchange = e => { rec(id).who = e.target.value; touch(id); };
-  C.querySelector('#fProb').onchange = e => { rec(id).prob = e.target.value; touch(id); };
-  C.querySelector('#fNote').onchange = e => { rec(id).note = e.target.value; touch(id); };
-  C.querySelector('#fPh').onchange = async e => { const rr = rec(id); rr.photos = rr.photos || []; for (const f of e.target.files) { try { rr.photos.push(await shrink(f)); } catch (er) { } } touch(id); phs(); };
-  C.querySelector('#cls').onclick = closeCard;
+  C.querySelector('#fProb').onchange = e => { const rr = rec(id); rr.prob = e.target.value; rr.probDate = today(); rr.probWho = me(); touch(id); };
+  C.querySelector('#fNote').onchange = e => { const rr = rec(id); rr.note = e.target.value; rr.noteDate = today(); rr.noteWho = me(); touch(id); };
+  const addPh = async e => { const rr = rec(id); rr.photos = rr.photos || []; rr.photoDates = rr.photoDates || {}; for (const f of e.target.files) { try { rr.photos.push(await shrink(f)); rr.photoDate = today(); rr.photoWho = me(); } catch (er) { } } e.target.value = ''; touch(id); phs(); };
+  C.querySelector('#fCam').onchange = addPh; C.querySelector('#fPh').onchange = addPh;
+  const close = () => { delete unlocked[id]; closeCard(); };
+  C.querySelector('#xcl').onclick = close;
+  C.querySelector('#cls').onclick = () => { const b = C.querySelector('#cls'); b.classList.add('saved'); b.textContent = 'Salvestatud ✓'; setTimeout(close, 450); };
   async function phs() {
-    const rr = ST[id], el = C.querySelector('#phs');
+    const rr = ST[id], el = C.querySelector('#phs'), lk = state(d) === 2 && !unlocked[id];
     await Promise.all((rr && rr.photos || []).map(loadPhoto));
-    el.innerHTML = (rr && rr.photos || []).map((p, i) => `<div><a href="${esc(photoSrc(p))}" target="_blank"><img src="${esc(photoSrc(p))}"></a><b data-i="${i}">×</b></div>`).join('');
+    el.innerHTML = (rr && rr.photos || []).map((p, i) => `<div><a href="${esc(photoSrc(p))}" target="_blank"><img src="${esc(photoSrc(p))}"></a>${lk ? '' : `<b data-i="${i}">×</b>`}</div>`).join('');
     el.querySelectorAll('b').forEach(b => b.onclick = () => { if (!confirm('Kustuta pilt?')) return; const rr = ST[id]; const [x] = rr.photos.splice(+b.dataset.i, 1); if (!x.startsWith('data:')) (rr.deletedPhotos = rr.deletedPhotos || []).push(x); touch(id); phs(); });
   }
   phs(); layout(); list();
@@ -286,6 +379,81 @@ $('bTab').onclick = () => {
   $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ project: P.name, exported: new Date().toISOString(), data: ST })], { type: 'application/json' })); a.download = PID + '_' + today() + '_tehniku_andmed.json'; document.body.appendChild(a); a.click(); a.remove(); };
   $('c2').onclick = () => $('dlg2').classList.remove('open');
 };
+
+// ---------- kalender ja päevaraport ----------
+function dayEvents() {
+  const ev = {}; const add = (dt, id) => { if (!dt) return; (ev[dt] = ev[dt] || new Set()).add(id); };
+  const dOf = ts => { if (!ts) return ''; const x = new Date(+ts); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  Object.entries(ST).forEach(([id, r]) => {
+    if (!byId[id]) return;
+    Object.values(r.inst || {}).forEach(dt => add(dt, id));
+    Object.values(r.actTs || {}).forEach(ts => add(dOf(ts), id));
+    add(r.probDate, id); add(r.noteDate, id); add(r.done, id); add(r.photoDate, id);
+  });
+  return ev;
+}
+let calM = null;
+$('bCal').onclick = () => { const t = new Date(); calM = calM || [t.getFullYear(), t.getMonth()]; showCal(); };
+function showCal() {
+  const ev = dayEvents(), [y, m] = calM, first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), off = (first.getDay() + 6) % 7;
+  const mn = ['jaanuar', 'veebruar', 'märts', 'aprill', 'mai', 'juuni', 'juuli', 'august', 'september', 'oktoober', 'november', 'detsember'][m];
+  let g = ['E', 'T', 'K', 'N', 'R', 'L', 'P'].map(x => `<div class="cw">${x}</div>`).join('') + '<div></div>'.repeat(off);
+  const td = today();
+  for (let i = 1; i <= days; i++) { const iso = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(i).padStart(2, '0'); const n = ev[iso] ? ev[iso].size : 0; g += `<button class="cd${n ? ' has' : ''}${iso === td ? ' td' : ''}" data-d="${iso}"${n ? '' : ' disabled'}>${i}${n ? `<small>${n}</small>` : ''}</button>`; }
+  $('card2').innerHTML = `<h2>Kalender</h2><div class="calh"><button id="cp_">‹</button><b>${mn} ${y}</b><button id="cn_">›</button></div><div class="calg">${g}</div><div class="sub">Number päeva all = mitme ukse kohta sisestati infot. Vajuta päeval, et näha raportit.</div><div class="act"><button id="c2">Sulge</button></div>`;
+  $('dlg2').classList.add('open');
+  $('cp_').onclick = () => { calM = m ? [y, m - 1] : [y - 1, 11]; showCal(); };
+  $('cn_').onclick = () => { calM = m < 11 ? [y, m + 1] : [y + 1, 0]; showCal(); };
+  $('card2').querySelectorAll('.cd.has').forEach(b => b.onclick = () => showDay(b.dataset.d));
+  $('c2').onclick = () => $('dlg2').classList.remove('open');
+}
+function dayReport(iso, who) {
+  const ids = [...(dayEvents()[iso] || [])].map(id => byId[id]).sort((a, b) => (a.nr || 0) - (b.nr || 0));
+  const groups = {};
+  ids.forEach(d => {
+    const r = ST[d.id] || {};
+    const people = new Set();
+    Object.entries(r.inst || {}).forEach(([k, dt]) => { if (dt === iso) people.add((r.instWho || {})[k] || r.who || '–'); });
+    if (r.probDate === iso) people.add(r.probWho || r.who || '–'); if (r.noteDate === iso) people.add(r.noteWho || r.who || '–');
+    if (r.done === iso) people.add(r.doneWho || r.who || '–'); if (r.actDate === iso) people.add(r.actWho || r.who || '–'); if (r.photoDate === iso) people.add(r.photoWho || r.who || '–');
+    if (!people.size) people.add(r.who || '–');
+    people.forEach(p => { if (!who || who === p) (groups[p] = groups[p] || []).push(d); });
+  });
+  let out = '';
+  Object.entries(groups).forEach(([p, ds]) => {
+    const ok = [], open = [];
+    ds.forEach(d => {
+      const r = ST[d.id] || {}, st = state(d);
+      const missing = d.comps.filter(([k]) => !(r.inst || {})[k]);
+      const diffs = d.comps.filter(([k]) => (r.act || {})[k]).map(([k, v]) => `${k} ${v} → ${r.act[k]}`);
+      const com = [r.prob && (r.probDate === iso || st < 2) ? r.prob : '', r.note && r.noteDate === iso ? r.note : ''].filter(Boolean);
+      if (st === 2 && !diffs.length && !com.length) ok.push(d.nr);
+      else {
+        let l = `pos ${d.nr}  ${d.tag}`;
+        const pad = ' '.repeat(Math.min(l.length, 14)) + ' ';
+        const rows = [];
+        if (missing.length) rows.push('paigaldamata: ' + missing.map(([k, v]) => `${k} ${v}`).join(', '));
+        if (diffs.length) rows.push('toode erineb: ' + diffs.join(', '));
+        com.forEach(c => rows.push('kommentaar: ' + c.replace(/\s+/g, ' ')));
+        if (!rows.length) rows.push(st === 2 ? 'valmis' : 'osaliselt');
+        open.push(l + '  ' + rows[0] + rows.slice(1).map(x => '\n' + pad + x).join(''));
+      }
+    });
+    out += `${fmtD(iso)} · ${p}\n`;
+    if (ok.length) out += `Valmis (${ok.length} ust): pos ${ok.join(', ')}\n`;
+    if (open.length) out += `\nLahtised:\n${open.join('\n')}\n`;
+    out += '\n';
+  });
+  return out.trim() || 'Sel päeval sisestusi pole.';
+}
+function showDay(iso, who = '') {
+  const txt = dayReport(iso, who);
+  $('card2').innerHTML = `<h2>Päevaraport ${esc(fmtD(iso))}</h2><div class="calh"><button id="bk_">‹ kalender</button><select id="rw">${['', ...(P.installers || [])].map(n => `<option value="${esc(n)}"${n === who ? ' selected' : ''}>${n ? esc(n) : 'Kõik paigaldajad'}</option>`).join('')}</select></div><pre class="rep" id="rep">${esc(txt)}</pre><div class="act"><button id="shr">Jaga</button><button id="cpr">Kopeeri</button><button id="c2">Sulge</button></div>`;
+  $('bk_').onclick = showCal; $('rw').onchange = e => showDay(iso, e.target.value);
+  $('cpr').onclick = async () => { try { await navigator.clipboard.writeText(txt); } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } $('cpr').textContent = 'Kopeeritud ✓'; };
+  $('shr').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: P.name + ' ' + fmtD(iso), text: P.name + '\n' + txt }); } catch (e) { } } else $('cpr').click(); };
+  $('c2').onclick = () => $('dlg2').classList.remove('open');
+}
 
 // ---------- käivitus ----------
 if (AUTH) { if (PID) startProject(PID); else listProjects().then(pickProject).catch(e => showLogin(e.message)); }
