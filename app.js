@@ -586,7 +586,7 @@ function loadXLSX() { return window.XLSX ? Promise.resolve(window.XLSX) : new Pr
 async function saveXlsx(name, sheets) { const X = await loadXLSX(); const wb = X.utils.book_new(); sheets.forEach(([n, rows]) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), n.slice(0, 31))); X.writeFile(wb, name); }
 function printDoc(title, body) {
   const w = window.open('', '_blank'); if (!w) { toast('Brauser blokeeris uue akna. Luba hüpikaknad.'); return; }
-  const logo = new URL('logo.png', location.href).href;
+  const logo = LOGO_DATA || new URL('logo.png', location.href).href;
   w.document.write(`<!DOCTYPE html><html lang="et"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12px/1.4 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#1d1d1f}img{height:44px}h1{font-size:18px;margin:14px 0 4px}table{border-collapse:collapse;width:100%;margin-top:10px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f4f9}.n{text-align:right;white-space:nowrap}.tot td{font-weight:700;background:#fafafa}.small{color:#666;font-size:11px}@media print{button{display:none}}</style></head><body><img src="${logo}"><button onclick="print()" style="float:right">Prindi / salvesta PDF</button>${body}<script>setTimeout(()=>print(),600)<\/script></body></html>`);
   w.document.close();
 }
@@ -629,6 +629,46 @@ $('bPick').onclick = async () => {
   const sv = C.querySelector('#plSave'); if (sv) sv.onclick = async () => { try { await rest('picklists', { method: 'POST', body: JSON.stringify({ project_id: PID, ladu: PROJ.ladu || null, warehouse_id: PROJ.warehouse_id || null, doors: front.map(d => d.id), lines: { items, other }, created_by_name: me() }) }); toast('Komplekteerimise nimekiri salvestatud'); const nl = await rest('picklists?select=*&project_id=eq.' + encodeURIComponent(PID) + '&order=created_at.desc&limit=1'); if (nl && nl[0]) showPick(nl[0]); else $('bPick').onclick(); } catch (e) { toast('Ei saanud salvestada: ' + e.message); } };
   C.querySelectorAll('.row[data-i]').forEach(r => r.onclick = () => showPick(old[+r.dataset.i]));
 };
+let LOGO_DATA = ''; fetch('logo.png').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).then(d => { LOGO_DATA = d; }).catch(() => { });
+const itemTags = i => (i.doors || []).map(String);
+function printPick(m, items) {
+  const w = window.open('', '_blank'); if (!w) { toast('Brauser blokeeris uue akna. Luba hüpikaknad.'); return; }
+  const logo = LOGO_DATA || new URL('logo.png', location.href).href;
+  const rows = items.map((i, k) => `<tr><td class="ck"><span></span></td><td class="code">${esc(String(i.code).toUpperCase())}</td><td class="q">${i.qty}<small> tk</small></td><td class="tags">${esc(i.tagsTxt)}</td></tr>`).join('');
+  const total = items.reduce((a, i) => a + (+i.qty || 0), 0);
+  w.document.write(`<!DOCTYPE html><html lang="et"><head><meta charset="utf-8"><title>Komplekteerimine – ${esc(m.project)}</title><style>
+    @page{size:A4;margin:14mm 12mm}
+    body{font:13px/1.45 'Segoe UI',Arial,sans-serif;color:#1d1d1f;margin:0 auto;max-width:190mm;padding:10px}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1d1d1f;padding-bottom:10px}
+    .top img{height:46px}.top .r{text-align:right;font-size:12px;color:#444}
+    h1{font-size:20px;margin:14px 0 2px}.sub{color:#555;margin-bottom:10px}
+    .box{border:2px solid #1d1d1f;border-radius:6px;padding:10px 14px;font-size:16px;margin:10px 0 14px}
+    .box b{font-size:20px;letter-spacing:.5px}
+    table{border-collapse:collapse;width:100%}
+    th{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#555;text-align:left;border-bottom:2px solid #1d1d1f;padding:6px 10px}
+    td{padding:9px 10px;border-bottom:1px solid #cfcfcf;vertical-align:top}
+    tbody tr:nth-child(even) td{background:#f6f6f4}
+    .ck{width:26px}.ck span{display:inline-block;width:15px;height:15px;border:1.5px solid #1d1d1f;border-radius:3px}
+    .code{font-weight:700;font-family:Consolas,'Courier New',monospace;font-size:14px;width:34%;padding-right:24px}
+    .q{width:14%;text-align:right;font-weight:700;font-size:15px;padding-right:34px;white-space:nowrap}.q small{font-weight:400;color:#666;font-size:11px}
+    .tags{color:#333;word-spacing:3px;line-height:1.6}
+    tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
+    .sign{display:flex;gap:30px;margin-top:34px;font-size:12px;color:#444}.sign div{flex:1;border-top:1px solid #1d1d1f;padding-top:4px}
+    .note{margin-top:14px;font-size:11px;color:#666}
+    .pb{margin:14px 0}.pb button{font:inherit;font-size:15px;padding:8px 18px;border:1px solid #1d1d1f;border-radius:6px;background:#1d1d1f;color:#fff;cursor:pointer}
+    @media print{.pb{display:none}body{padding:0}}
+  </style></head><body>
+    <div class="pb"><button onclick="print()">🖨 Prindi</button></div>
+    <div class="top"><img src="${logo}" alt="LukuExpert"><div class="r">${esc(m.date)}<br>Koostas: ${esc(m.by || '')}${m.wh ? '<br>Komplekteerib: ' + esc(m.wh) : ''}</div></div>
+    <h1>Komplekteerimise nimekiri</h1><div class="sub"><b>${esc(m.project)}</b>${m.address ? ' · ' + esc(m.address) : ''}</div>
+    <div class="box">Kaup võtta objektilaost: <b>${esc(m.ladu || '–')}</b></div>
+    <table><thead><tr><th></th><th>Tootekood</th><th style="text-align:right;padding-right:34px">Kogus</th><th>Uksed</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td></td><td>${items.length} koodi</td><td class="q">${total}<small> tk</small></td><td></td></tr></tfoot></table>
+    <div class="sign"><div>Komplekteeris (nimi)</div><div>Kuupäev</div><div>Allkiri</div></div>
+    ${m.done ? `<div class="note">✓ Komplekteeritud ${esc(m.done)}</div>` : ''}
+    <script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
 const fdt = t => t ? new Date(t).toLocaleString('et-EE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 function pickBadge(o) { return o.done_at ? `<span class="frtag" style="background:#2e7d32">✓ Komplekteeritud ${esc(fdt(o.done_at))}</span>` : o.sent_at ? `<span class="frtag" style="background:#f9a825;color:#222">Saadetud lattu ${esc(fdt(o.sent_at))}</span>` : '<span class="frtag" style="background:#888">Saatmata</span>'; }
 const pickUrl = o => location.origin + location.pathname + '?ladu=' + o.token;
@@ -638,11 +678,11 @@ async function showPick(o) {
   const wid = o.warehouse_id || PROJ.warehouse_id, wh = whs.find(w => w.id === wid);
   const C = modal(`<h2>Komplekteerimise nimekiri</h2><div class="sub">${esc(PROJ.name)} · ${esc(dt)} · koostas ${esc(o.created_by_name || '')}</div>
     <div class="lockb" style="background:#f4f7fb;border-color:#cfd8e3;font-weight:400">Kaup võtta <b>objektilaost ${esc(o.ladu || '–')}</b>${wh ? ` · komplekteerib <b>${esc(wh.name)}</b>` : ''}<div style="margin-top:4px">${pickBadge(o)}${o.done_by ? ' <span class="r">' + esc(o.done_by) + '</span>' : ''}</div></div>
-    <div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div>
+    <div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(itemTags(i).join(', '))}</td></tr>`).join('')}</table></div>
     ${isPM() && !o.done_at ? `<div class="frm" style="margin-top:10px"><label>Saada lattu</label><select id="plWh"><option value="">– vali ladu –</option>${whs.map(w => `<option value="${w.id}"${w.id === wid ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select></div>${whs.length ? '' : '<div class="sub">Ladusid pole veel lisatud: Rohkem → 🏬 Laod.</div>'}` : ''}
     <div class="act">${isPM() && !o.done_at ? `<button class="pmb" id="plSend">✉ Saada lattu komplekteerimisele</button>` : ''}${isPM() && !o.done_at ? '<button id="plDone">Märgi komplekteerituks</button>' : ''}<button id="plX">Excel</button><button id="plP">Prindi</button><button data-close>Sulge</button></div>`);
-  C.querySelector('#plX').onclick = () => saveXlsx(`${PID}_komplekteerimine_${o.created_at.slice(0, 10)}.xlsx`, [['Komplekteerimine', [['Projekt', PROJ.name], ['Objektiladu', o.ladu || ''], ['Kuupäev', dt], [], ['Kood', 'Kogus', 'Uksed (pos)'], ...items.map(i => [String(i.code).toUpperCase(), i.qty, i.doors.join(', ')])]]]);
-  C.querySelector('#plP').onclick = () => printDoc('Komplekteerimine ' + PROJ.name, `<h1>Komplekteerimise nimekiri</h1><div>${esc(PROJ.name)} · kaup objektilaost <b>${esc(o.ladu || '–')}</b> · ${esc(dt)}</div><table><tr><th>Kood</th><th class="n">Kogus</th><th>Uksed (pos)</th><th>✓</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td><td></td></tr>`).join('')}</table>`);
+  C.querySelector('#plX').onclick = () => saveXlsx(`${PID}_komplekteerimine_${o.created_at.slice(0, 10)}.xlsx`, [['Komplekteerimine', [['Projekt', PROJ.name], ['Objektiladu', o.ladu || ''], ['Kuupäev', dt], [], ['Kood', 'Kogus', 'Uksed'], ...items.map(i => [String(i.code).toUpperCase(), i.qty, itemTags(i).join(', ')])]]]);
+  C.querySelector('#plP').onclick = () => printPick({ project: PROJ.name, address: PROJ.address, ladu: o.ladu, date: dt, by: o.created_by_name, wh: wh ? wh.name : '', done: o.done_at ? new Date(o.done_at).toLocaleString('et-EE') + (o.done_by ? ' · ' + o.done_by : '') : '' }, items.map(i => ({ ...i, tagsTxt: itemTags(i).join(', ') })));
   const snd = C.querySelector('#plSend'); if (snd) snd.onclick = async () => {
     const w = whs.find(x => x.id === +$('plWh').value); if (!w) { toast('Vali ladu, kuhu saata.'); return; }
     // 1) otse serverist (Resend)
@@ -708,11 +748,13 @@ async function showWarehouse(tok) {
     box.innerHTML = `<h2 style="margin:0 0 4px">Komplekteerimine</h2><div class="hello"><b>${esc(o.project)}</b></div><div class="sub">${esc(o.address || '')}</div>
       <div class="lockb" style="background:#f4f7fb;border-color:#cfd8e3">Kaup võtta objektilaost: <b>${esc(o.ladu || '–')}</b></div>
       <div class="sub">Koostas ${esc(o.created_by || '')} · ${esc(new Date(o.created_at).toLocaleString('et-EE'))}</div>
-      <div class="tbl" style="max-height:none"><table><tr><th>Kood</th><th>Kogus</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td>${i.qty}</td></tr>`).join('')}</table></div>
+      <div class="act" style="justify-content:flex-start;margin:6px 0"><button id="whPrint">🖨 Prindi nimekiri</button></div>
+      <div class="tbl" style="max-height:none"><table><tr><th>Kood</th><th style="text-align:right;padding-right:18px">Kogus</th><th>Uksed</th></tr>${items.map(i => `<tr><td style="padding:7px 18px 7px 6px"><b>${esc(String(i.code).toUpperCase())}</b></td><td style="text-align:right;padding-right:18px">${i.qty}</td><td style="color:#555">${esc((i.doors || []).join(', '))}</td></tr>`).join('')}</table></div>
       ${o.done_at ? `<div class="lockb" style="font-size:16px">✓ Komplekteeritud ${esc(new Date(o.done_at).toLocaleString('et-EE'))}${o.done_by ? ' · ' + esc(o.done_by) : ''}</div>` :
         `<label style="display:block;margin-top:10px;font-weight:600">Sinu nimi</label><input id="whWho" style="width:100%;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px" value="${esc(LS.get('whwho', ''))}">
          <button id="whOk" class="okb" style="margin-top:10px">✓ Komplekteeritud</button>
          <div class="sub" style="margin-top:8px">Kui midagi on puudu, võta ühendust projektijuhiga.</div>`}<div id="whMsg" class="lmsg"></div>`;
+    $('whPrint').onclick = () => printPick({ project: o.project, address: o.address, ladu: o.ladu, date: new Date(o.created_at).toLocaleString('et-EE'), by: o.created_by, done: o.done_at ? new Date(o.done_at).toLocaleString('et-EE') + (o.done_by ? ' · ' + o.done_by : '') : '' }, items.map(i => ({ ...i, tagsTxt: (i.doors || []).join(', ') })));
     const ok = $('whOk'); if (ok) ok.onclick = async () => {
       const who = $('whWho').value.trim(); if (!who) { $('whMsg').textContent = 'Kirjuta oma nimi.'; return; }
       ok.disabled = true; LS.set('whwho', who);
@@ -895,7 +937,7 @@ async function inviteForm(pid, user) {
   const C = modal(`<h2>✉ ${user ? 'Uus PIN: ' + esc(user.name) : 'Kutsu kasutaja'}</h2>
     <div class="frm">
       <label>Nimi</label><input id="ivName" value="${esc(user ? user.name : '')}"${user ? ' disabled' : ''}>
-      <label>Roll</label><select id="ivRole"${user ? ' disabled' : ''}>${['installer', 'builder', 'pm'].map(r => `<option value="${r}"${user && user.role === r ? ' selected' : ''}>${ROLE_N[r]}</option>`).join('')}</select>
+      <label>Roll</label><select id="ivRole"${user ? ' disabled' : ''}>${(user && user.role === 'admin' ? ['pm'] : ['installer', 'builder', 'pm']).map(r => `<option value="${r}"${user && (user.role === r || user.role === 'admin') ? ' selected' : ''}>${user && user.role === 'admin' ? 'Administraator' : ROLE_N[r]}</option>`).join('')}</select>
       <label>Projekt</label><select id="ivProj"><option value="">–</option>${PROJECTS.filter(p => p.status === 'active').map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     </div><div class="sub">Ehitaja näeb ainult valitud projekti. Paigaldaja saab hiljem lisada ka teistesse projektidesse (⚙ Projekt).</div>
     <div id="ivOut"></div><div id="ivMsg" class="lmsg"></div>
@@ -917,7 +959,7 @@ async function inviteForm(pid, user) {
 async function usersForm() {
   let us = [], inv = []; try { us = await rest('profiles?select=*&order=role,name') || []; inv = await rest('invites?select=*&used_at=is.null&order=created_at.desc') || []; } catch (e) { toast('Viga: ' + e.message); return; }
   const C = modal(`<h2>👥 Kasutajad</h2><div class="act" style="justify-content:flex-start"><button class="pmb" id="uNew">+ Kutsu uus</button></div>
-    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>E-post (vastuskirjadele)</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${esc(ROLE_N[u.role])}</td><td>${u.role === 'pm' || u.role === 'admin' ? `<a href="#" data-em="${i}">${esc(u.contact_email || '+ lisa')}</a>` : ''}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? '' : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
+    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>E-post (vastuskirjadele)</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${esc(ROLE_N[u.role])}</td><td>${u.role === 'pm' || u.role === 'admin' ? `<a href="#" data-em="${i}">${esc(u.contact_email || '+ lisa')}</a>` : ''}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? (PROFILE.role === 'admin' && u.user_id === AUTH.uid ? `<button data-pin="${i}">Uus PIN</button>` : '') : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
     ${inv.length ? `<h3>Ootel kutsed</h3>${inv.map(v => `<div class="row"><span class="t">${esc(v.name)}</span> <span class="r">${esc(ROLE_N[v.role])} · aegub ${esc(new Date(v.expires_at).toLocaleDateString('et-EE'))}</span></div>`).join('')}` : ''}
     <div class="act"><button data-close>Sulge</button></div>`);
   C.querySelector('#uNew').onclick = () => inviteForm(PID && P ? PID : '');
@@ -928,6 +970,7 @@ async function usersForm() {
 
 // ---------- käivitus ----------
 (async () => {
+  if (new URLSearchParams(location.search).has('admin')) { adminMode = true; history.replaceState(null, '', location.pathname); }
   const ladu = new URLSearchParams(location.search).get('ladu');
   if (ladu) return showWarehouse(ladu);
   const kutse = new URLSearchParams(location.search).get('kutse');
