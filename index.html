@@ -166,11 +166,12 @@ pre.rep{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospac
 
 /* v3 kompaktne päis */
 header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:6px}
-.ttl{display:flex;flex-direction:column;min-width:0;margin-right:6px}
+.ttl{display:flex;flex-direction:column;min-width:150px;max-width:280px;flex:0 0 auto;margin-right:6px}
 .ttl h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttl .stat{font-size:11px;color:#666;white-space:nowrap}
 .sp{flex:1}
-.seg{display:inline-flex;border:1px solid #c9c9c4;border-radius:8px;overflow:hidden;flex:none}
+.seg{display:inline-flex;border:1px solid #c9c9c4;border-radius:8px;overflow-x:auto;flex:0 1 auto;min-width:0}
+.seg button{white-space:nowrap}
 .seg button{border:0;border-radius:0;border-right:1px solid #e3e3df;padding:6px 12px;background:#fff}
 .seg button:last-child{border-right:0}
 .seg button.on{background:#e6f1fb;color:#0c447c;font-weight:600}
@@ -210,6 +211,7 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
  .tx{display:none}
  .ib{padding:0 10px;height:38px}
  .seg{order:5;width:100%;overflow-x:auto}
+ #houses{order:4}
  .seg button{flex:1;padding:8px 10px}
  .planbox{height:calc(100vh - 215px)}
  .side{width:100%;top:auto;height:70vh;border-radius:14px 14px 0 0;border-width:1px 0 0;transform:translateY(105%)}
@@ -301,6 +303,6 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

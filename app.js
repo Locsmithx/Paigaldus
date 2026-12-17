@@ -223,11 +223,22 @@ async function startProject(pid) {
   $('pmMenu').innerHTML = isPM() ? '<button id="mAct">🧾 Akt (kuuakt)</button><button id="mInv">✉ Kutsu kasutaja</button><button id="mUsers">👥 Kasutajad</button><button id="mPset">⚙ Projekti seaded</button><button id="mWh">🏬 Laod</button><div class="msep"></div>' : '';
   if (isPM()) { $('mAct').onclick = () => { closeMenu(); actForm(); }; $('mInv').onclick = () => { closeMenu(); inviteForm(PID); }; $('mUsers').onclick = () => { closeMenu(); usersForm(); }; $('mPset').onclick = () => { closeMenu(); projectForm(PROJ); }; $('mWh').onclick = () => { closeMenu(); warehousesForm(); }; }
   setSide(false);
-  render.done = 0; cur = P.floors[0].k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
+  buildHouses();
+  render.done = 0; cur = (P.floors.find(f => floorVisible(f.k)) || P.floors[0]).k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
 }
 $('logoBtn').onclick = goHome;
 $('bFrontSet').onclick = () => toggleFrontMode();
 const shortFloor = n => { const m = String(n).match(/^(-?\d+)\.?\s*korrus/i); return m ? m[1] + '. korrus' : String(n).split(' (')[0]; };
+const floorVisible = k => !HOUSE || P.doors.some(d => d.f === k && d.house === HOUSE);
+function buildHouses() {
+  let el = $('houses'); if (!el) { el = document.createElement('div'); el.id = 'houses'; el.className = 'seg'; $('floors').before(el); }
+  const hs = [...new Set(P.doors.map(d => d.house).filter(Boolean))];
+  if (hs.length < 2) { HOUSE = ''; el.style.display = 'none'; el.innerHTML = ''; [...$('floors').children].forEach(b => b.style.display = ''); return; }
+  HOUSE = LS.get('house_' + PID, ''); if (HOUSE && !hs.includes(HOUSE)) HOUSE = '';
+  el.style.display = ''; el.innerHTML = '';
+  ['', ...hs].forEach(h => { const b = document.createElement('button'); b.textContent = h || 'Kõik majad'; b.classList.toggle('on', h === HOUSE); b.onclick = () => { HOUSE = h; LS.set('house_' + PID, h); buildHouses(); if (!floorVisible(cur)) cur = (P.floors.find(f => floorVisible(f.k)) || P.floors[0]).k; render(); }; el.appendChild(b); });
+  [...$('floors').children].forEach(b => b.style.display = floorVisible(b.dataset.k) ? '' : 'none');
+}
 function closeMenu() { $('menu').classList.remove('open'); }
 $('bMenu').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
 document.addEventListener('click', e => { if (!e.target.closest('.mwrap')) closeMenu(); });
@@ -294,8 +305,8 @@ function matches(d) {
   return true;
 }
 function renderFilters() {
-  const nf = P.doors.filter(isFront).length;
-  const cnt = fn => P.doors.filter(fn).length;
+  const nf = P.doors.filter(d => inHouse(d) && isFront(d)).length;
+  const cnt = fn => P.doors.filter(d => inHouse(d) && fn(d)).length;
   const COL = ['#d32f2f', '#f9a825', '#2e7d32'];
   const chip = (key, val, lab, n, dot) => { const on = val === undefined ? F[key] : F[key].has(val); return `<button class="chip${on ? ' on' : ''}" data-k="${key}" data-v="${val === undefined ? '' : val}">${dot ? `<span class="d" style="background:${dot}"></span>` : ''}${lab}${n != null ? ` <b>${n}</b>` : ''}</button>`; };
   $('fbar').innerHTML = `<button id="bFront" class="chip fr${F.front ? ' on' : ''}"><span class="d" style="background:#185fa5"></span>Aktiivne front <b>${nf}</b></button>` +
@@ -329,7 +340,9 @@ pb.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { e
 pb.addEventListener('touchend', () => { pinch = null; });
 window.addEventListener('resize', () => setZoom(zoom));
 
-const floorDoors = () => P.doors.filter(d => d.f === cur);
+let HOUSE = '';
+const inHouse = d => !HOUSE || d.house === HOUSE;
+const floorDoors = () => P.doors.filter(d => d.f === cur && inHouse(d));
 function render() {
   [...$('floors').children].forEach(b => b.classList.toggle('on', b.dataset.k === cur));
   const f = P.floors.find(x => x.k === cur);
@@ -392,12 +405,12 @@ $('q').oninput = () => applyF();
 function list() {
   if (!P) return;
   const col = ['#d32f2f', '#f9a825', '#2e7d32'], af = anyFilter();
-  const onFloor = d => d.f === cur || (d.f == null && cur === P.floors[0].k);
+  const onFloor = d => inHouse(d) && (d.f === cur || (d.f == null && cur === P.floors[0].k));
   const ds = P.doors.filter(d => onFloor(d) && (!af || matches(d)));
   const fname = (P.floors.find(f => f.k === cur) || {}).n || '';
   $('sTitle').textContent = shortFloor(fname) + ' · ' + ds.length + ' ust';
   let other = '';
-  if (af) { const o = {}; P.doors.forEach(d => { if (!onFloor(d) && d.f && matches(d)) o[d.f] = (o[d.f] || 0) + 1; }); const ks = Object.keys(o); if (ks.length) other = `<div class="lhead">Teistel korrustel: ${ks.map(k => `<a href="#" data-fl="${esc(k)}">${esc(shortFloor((P.floors.find(f => f.k === k) || {}).n || k))} (${o[k]})</a>`).join(' · ')}</div>`; }
+  if (af) { const o = {}; P.doors.forEach(d => { if (inHouse(d) && !onFloor(d) && d.f && matches(d)) o[d.f] = (o[d.f] || 0) + 1; }); const ks = Object.keys(o); if (ks.length) other = `<div class="lhead">Teistel korrustel: ${ks.map(k => `<a href="#" data-fl="${esc(k)}">${esc(shortFloor((P.floors.find(f => f.k === k) || {}).n || k))} (${o[k]})</a>`).join(' · ')}</div>`; }
   $('list').innerHTML = (af ? `<div class="lhead">Filtriga leitud ${ds.length}${F.front ? ' · aktiivne front' : ''}</div>` : '') + ds.map(d => `<div class="row${selId === d.id ? ' sel' : ''}${isFront(d) ? ' fr' : ''}" data-id="${esc(d.id)}"><span class="n" style="background:${col[state(d)]}">${esc(d.nr)}</span><span><span class="t">${esc(d.tag)}</span> <span class="r">${esc(d.rooms)}</span>${d.f == null ? ' <span class="nomk">plaanil märkimata</span>' : ''}${ST[d.id] && ST[d.id].who ? ' <span class="r">· ' + esc(ST[d.id].who) + '</span>' : ''}</span></div>`).join('') + other;
   $('list').querySelectorAll('.row').forEach(r => holdify(r, r.dataset.id, () => { const d = byId[r.dataset.id]; if (innerWidth < 900) setSide(false); focusMk(d.id); openCard(d.id); }));
   $('list').querySelectorAll('[data-fl]').forEach(a => a.onclick = e => { e.preventDefault(); cur = a.dataset.fl; render(); });
@@ -832,8 +845,33 @@ function outputAct(a) {
 }
 
 // --- projekti lisamine ja seaded ---
+// uuem plaanivorming: const VIEWS=[{id,label,img}] ja const DOORS=[{id,n,tag,room,v,x,y,comps:[{k,c,nm}],info:{}}]
+function sliceJsonArray(text, name) {
+  const re = new RegExp('const\\s+' + name + '\\s*=\\s*\\['); const m = re.exec(text); if (!m) return null;
+  let i = m.index + m[0].length - 1, depth = 0, inStr = false, esc = false;
+  for (let j = i; j < text.length; j++) {
+    const c = text[j];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '[' || c === '{') depth++; else if (c === ']' || c === '}') { depth--; if (depth === 0) return JSON.parse(text.slice(i, j + 1)); }
+  }
+  return null;
+}
+function parsePlanV2(text) {
+  let V, DS; try { V = sliceJsonArray(text, 'VIEWS'); DS = sliceJsonArray(text, 'DOORS'); } catch (e) { return null; }
+  if (!Array.isArray(V) || !Array.isArray(DS) || !V.length) return null;
+  const imgs = {}; const floors = V.map(v => { if (v.img && /^data:image\//.test(v.img)) imgs[v.id] = v.img; return { k: String(v.id), n: v.label || String(v.id) }; });
+  const doors = DS.map(d => {
+    const info = Object.entries(d.info || {}).filter(([, x]) => x != null && String(x) !== '').map(([k, x]) => [k, String(x)]);
+    if (d.g) info.unshift(['Maja', String(d.g)]); if (d.k) info.unshift(['Korter / ruum', String(d.k)]); if (d.type) info.unshift(['Tüüp', String(d.type)]);
+    const ea = String((d.info || {})['Elektriline avamine'] || '');
+    return { id: String(d.id), nr: d.n, house: d.g ? String(d.g) : '', tag: d.tag || '', rooms: d.room || '', f: d.v != null && d.x != null ? String(d.v) : null, x: d.x, y: d.y, dx: d.dx, dy: d.dy,
+      comps: (d.comps || []).filter(c => c && c.c && String(c.c).trim()).map(c => [c.k, String(c.c).trim()]), info, pass: /2\s*p/i.test(ea) ? 2 : /1\s*p/i.test(ea) ? 1 : 0 };
+  });
+  return { D: { floors, doors }, imgs };
+}
 function parsePlanHtml(text) {
   const m = text.match(/const D\s*=\s*(\{[\s\S]*?\});\s*\n\s*const IMG\s*=\s*\{([\s\S]*?)\};/);
+  if (!m) { const v2 = parsePlanV2(text); if (v2) return v2; }
   if (!m) throw new Error('Failist ei leitud interaktiivse plaani andmeid. Kasuta oskusega „lukuprojekti-interaktiivne-plaan“ tehtud HTML-faili.');
   const D = JSON.parse(m[1]); const imgs = {};
   for (const x of m[2].matchAll(/['"]([^'"]+)['"]\s*:\s*['"](data:image\/[a-z]+;base64,[^'"]+)['"]/g)) imgs[x[1]] = x[2];
