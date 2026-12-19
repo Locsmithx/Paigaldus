@@ -48,6 +48,7 @@ window.LP_CFG = {
     { id: 'act', label: 'Akt', icon: 'doc', act: 'act', roles: ['admin', 'pm'] },
     { id: 'inv', label: 'Liikmed ja kutse', icon: 'userplus', act: 'inv', roles: ['admin', 'pm'] },
     { id: 'wh', label: 'Laod', icon: 'stack', act: 'wh', roles: ['admin', 'pm'] },
+    { id: 'hist', label: 'Ajalugu', icon: 'clock', act: 'hist', roles: ['admin', 'pm'] },
     { id: 'pset', label: 'Projekti seaded', icon: 'gear', act: 'pset', roles: ['admin', 'pm'] },
   ],
 
@@ -71,6 +72,7 @@ window.LP_CFG = {
     ok: '<path d="M5 12l5 5 9-10"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
   },
 };

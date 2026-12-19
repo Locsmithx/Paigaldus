@@ -301,6 +301,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'all') { HOMEV = { v: 'all', o: '' }; renderHome(); }
   else if (v === 'users') usersForm();
   else if (v === 'wh') warehousesForm();
+  else if (v === 'hist') historyForm('');
   else if (v === 'theme') toggleDark();
   else if (v === 'design') designForm();
   else if (v === 'out') logout();
@@ -349,17 +350,69 @@ const PROJECT_ACTIONS = {
   list: () => setSide(!$('side').classList.contains('open')),
   front: () => { if (isPM()) toggleFrontMode(); else { F.has('front') ? F.delete('front') : F.add('front'); applyF(); } },
   cal: () => $('bCal').click(), tab: () => $('bTab').click(), pick: () => $('bPick').click(),
-  act: () => actForm(), inv: () => inviteForm(PID), wh: () => warehousesForm(), pset: () => projectForm(PROJ),
+  hist: () => historyForm(PID), act: () => actForm(), inv: () => inviteForm(PID), wh: () => warehousesForm(), pset: () => projectForm(PROJ),
   users: () => usersForm(), theme: () => toggleDark(), design: () => designForm(), home: () => goHome(), out: () => logout(),
   filters: () => document.body.classList.toggle('fopen'), more: () => $('menu').classList.toggle('open'),
 };
+// ---------- muudatuste ajalugu ja taastamine ----------
+let PIN_OK = false;
+function recDiff(o, n, comps) {
+  o = o || {}; n = n || {}; const out = [], oi = o.inst || {}, ni = n.inst || {};
+  const nm = k => k;
+  new Set([...Object.keys(oi), ...Object.keys(ni)]).forEach(k => { if (!oi[k] && ni[k]) out.push(nm(k) + ' paigaldatud'); else if (oi[k] && !ni[k]) out.push(nm(k) + ' märge eemaldatud'); });
+  const oa = o.act || {}, na = n.act || {}; new Set([...Object.keys(oa), ...Object.keys(na)]).forEach(k => { if ((oa[k] || '') !== (na[k] || '')) out.push(`${k}: tegelik toode „${na[k] || '–'}“`); });
+  if (!!o.front !== !!n.front) out.push(n.front ? 'lisatud aktiivsesse fronti' : 'eemaldatud frondist');
+  if ((o.prob || '') !== (n.prob || '')) out.push(n.prob ? 'probleem: „' + n.prob + '“' : 'probleem eemaldatud');
+  if ((o.note || '') !== (n.note || '')) out.push('märkus muudetud');
+  if ((o.photos || []).length !== (n.photos || []).length) out.push('pilte: ' + (o.photos || []).length + ' → ' + (n.photos || []).length);
+  if (!!o.done !== !!n.done) out.push(n.done ? 'märgitud valmis' : 'valmis märge eemaldatud');
+  if ((o.who || '') !== (n.who || '') && n.who) out.push('paigaldaja ' + n.who);
+  return out.length ? out : ['muudatus'];
+}
+function auditText(a, doorNr) {
+  if (a.tbl === 'door_state') return `<b>Uks ${esc(doorNr(a.row_key))}</b> · ` + esc(recDiff(a.old && a.old.rec, a.new && a.new.rec).join('; '));
+  if (a.tbl === 'projects') { if (!a.old) return '<b>Projekt loodud</b>'; const ch = Object.keys(a.new || {}).filter(k => JSON.stringify((a.old || {})[k]) !== JSON.stringify((a.new || {})[k])); return '<b>Projekti seaded</b> · ' + esc(ch.map(k => `${k}: ${(a.old || {})[k] ?? '–'} → ${(a.new || {})[k] ?? '–'}`).join('; ')); }
+  if (a.tbl === 'project_members') return '<b>Liikmed</b> · ' + (a.action === 'insert' ? 'lisatud' : 'eemaldatud') + ' kasutaja';
+  return esc(a.tbl);
+}
+async function historyForm(pid) {
+  const C = modal(`<h2>🕓 Muudatuste ajalugu</h2><div class="sub">${pid ? 'Projekt: <b>' + esc((PROJECTS.find(p => p.id === pid) || {}).name || pid) + '</b>' : 'Kõik projektid'} · viimased 300 muudatust</div>
+    <div class="hfil"><select id="hfP"><option value="">Kõik projektid</option>${PROJECTS.map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <select id="hfU"><option value="">Kõik kasutajad</option></select><select id="hfT"><option value="">Kõik muudatused</option><option value="door_state">Uksed</option><option value="projects">Projekti seaded</option><option value="project_members">Liikmed</option></select>
+    <input type="date" id="hfD" title="Alates"></div><div id="hList2" class="hlist">Laadin…</div><div class="act"><button data-close>Sulge</button></div>`);
+  let rows = [], acted = new Set();
+  const load = async () => {
+    const p = $('hfP').value, t = $('hfT').value, d = $('hfD').value;
+    let q = 'audit_log?select=*&order=at.desc&limit=300' + (p ? '&project_id=eq.' + encodeURIComponent(p) : '') + (t ? '&tbl=eq.' + t : '') + (d ? '&at=gte.' + d : '');
+    try { rows = await rest(q) || []; acted = new Set(p ? await rpc('acted_doors', { p_project: p }).catch(() => []) : []); } catch (e) { $('hList2').textContent = 'Viga: ' + e.message; return; }
+    const us = [...new Set(rows.map(r => r.user_name).filter(Boolean))].sort(), cu = $('hfU').value;
+    $('hfU').innerHTML = '<option value="">Kõik kasutajad</option>' + us.map(u => `<option${u === cu ? ' selected' : ''}>${esc(u)}</option>`).join('');
+    draw();
+  };
+  const doorNr = id => (P && PID === $('hfP').value && byId[id]) ? byId[id].nr : id;
+  const draw = () => {
+    const u = $('hfU').value, rs = rows.filter(r => !u || r.user_name === u);
+    $('hList2').innerHTML = rs.map((a, i) => { const ac = a.tbl === 'door_state' && acted.has(a.row_key), can = PROFILE.role === 'admin' || !ac;
+      return `<div class="hrow"><div class="hmeta">${esc(new Date(a.at).toLocaleString('et-EE'))} · <b>${esc(a.user_name || '–')}</b>${!$('hfP').value ? ' · ' + esc((PROJECTS.find(p => p.id === a.project_id) || {}).name || a.project_id || '') : ''}</div><div class="htx">${auditText(a, doorNr)}${ac ? ' <span class="hac">⚠ akteeritud</span>' : ''}</div>${a.restored_at ? `<div class="hres">↩ taastatud ${esc(new Date(a.restored_at).toLocaleString('et-EE'))} · ${esc(a.restored_by || '')}</div>` : (a.tbl === 'projects' && !a.old ? '' : `<button class="hbtn" data-r="${a.id}"${can ? '' : ' disabled title="Akteeritud ust taastab ainult administraator"'}>Taasta eelmine seis</button>`)}</div>`; }).join('') || '<div class="sub">Muudatusi pole.</div>';
+    $('hList2').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+      const a = rows.find(r => r.id === +b.dataset.r);
+      if (a.tbl === 'door_state' && acted.has(a.row_key) && !confirm('Uks on juba akteeritud. Kas taastad ikkagi?')) return;
+      if (!PIN_OK) { if (!await askPin('Muudatuse taastamine')) return; PIN_OK = true; }
+      b.disabled = true;
+      try { await rpc('restore_audit', { p_id: a.id }); toast('Taastatud'); if (P && a.project_id === PID) { try { await sync(); } catch (e) {} render(); } load(); }
+      catch (e) { toast('Ei õnnestunud: ' + e.message); b.disabled = false; }
+    });
+  };
+  ['hfP', 'hfT', 'hfD'].forEach(i => C.querySelector('#' + i).onchange = load); C.querySelector('#hfU').onchange = draw;
+  load();
+}
 const menuItems = () => (CFG.MENU || []).filter(m => !m.roles || m.roles.includes(PROFILE.role));
 function navCount(k) { if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
 function buildPnav() {
   const o = OBJS.find(x => x.id === PROJ.object_id);
   $('pCrumb').innerHTML = `<a href="#" data-cr="obj">Objektid</a>${o ? ` › <a href="#" data-cr="o">${esc(o.name)}</a>` : ''} › ${esc(PROJ.name || '')}`;
   $('pCrumb').querySelectorAll('[data-cr]').forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.cr === 'obj') HOMEV = { v: 'obj', o: '' }; else HOMEV = { v: 'obj', o: o.id }; goHome(); });
-  const its = menuItems(); let h = `<img src="logo-light.png" alt="LukuExpert" class="navlogo" data-a="home"><a href="#" class="nback" data-a="home">${icon('back')}<span>Objektid${o ? ' · ' + esc(o.name) : ''}</span></a>`;
+  const its = menuItems(); let h = `<img src="logo-pastakas-light.svg" alt="Pastakas" class="navlogo" data-a="home"><a href="#" class="nback" data-a="home">${icon('back')}<span>Objektid${o ? ' · ' + esc(o.name) : ''}</span></a>`;
   its.forEach((m, i) => { if (m.sec) { if (its.slice(i + 1).some(x => !x.sec)) h += `<div class="nlab">${esc(m.sec)}</div>`; return; } h += `<a href="#" data-a="${esc(m.act)}" data-id="${esc(m.id)}"${m.id === 'plan' ? ' class="on"' : ''}>${icon(m.icon)}<span>${esc(m.label)}</span>${m.count ? `<i class="cnt" data-cnt="${esc(m.count)}"></i>` : ''}</a>`; });
   h += `<div class="nsp"></div><a href="#" data-a="theme">${icon('moon')}<span class="thl">${THEME.dark ? 'Hele' : 'Tume'}</span></a><a href="#" data-a="design">${icon('gear')}<span>Kujundus</span></a><div class="nuser"><b>${esc(PROFILE.name)}</b><span>${esc(ROLE_N[PROFILE.role] || '')}</span></div><a href="#" data-a="out">${icon('out')}<span>Logi välja</span></a>`;
   $('pnav').innerHTML = h;
@@ -453,7 +506,10 @@ function touch(id) {
 const compKeys = d => d.comps.map(c => c[0]);
 function state(d) { const r = ST[d.id]; const ks = compKeys(d); if (!ks.length) return r && r.done ? 2 : 0; const n = r ? ks.filter(k => (r.inst || {})[k]).length : 0; return n === 0 ? 0 : (n === ks.length ? 2 : 1); }
 function diff(d) { const r = ST[d.id]; if (!r) return false; return !!(r.prob && r.prob.trim()) || Object.values(r.act || {}).some(v => v && String(v).trim()); }
-const isFront = d => !!(ST[d.id] && ST[d.id].front);
+// aktiivne front = frondiks märgitud JA veel lõpetamata (või puudusega); valmis uks kukub välja, märge jääb ajalukku
+const inFrontRaw = d => !!(ST[d.id] && ST[d.id].front);
+const hasProb = d => !!(ST[d.id] && ST[d.id].prob && String(ST[d.id].prob).trim());
+const isFront = d => inFrontRaw(d) && (state(d) < 2 || hasProb(d));
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.\/]/g, '');
 const CFG = window.LP_CFG || {};
 const F = new Set(); // sisselülitatud filtrite id-d (CFG.FILTERS)
