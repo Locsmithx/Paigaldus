@@ -42,7 +42,7 @@ const qRange = (y, q) => [y + '-' + pad(q * 3 + 1) + '-01', iso(new Date(y, q * 
 const mRange = (y, m) => [y + '-' + pad(m + 1) + '-01', iso(new Date(y, m + 1, 0))];
 
 // ---------- olek ----------
-const S = { cals: [], cal: '', view: 'week', ref: new Date(), people: [], sh: {}, ot: [], ev: [], req: [], edit: false, all: false, me: null, el: null, loaded: [] };
+const S = { obj: '', cals: [], cal: '', view: 'week', ref: new Date(), people: [], sh: {}, ot: [], ev: [], req: [], edit: false, all: false, me: null, el: null, loaded: [] };
 const can = p => L().can(p);
 const uid = () => (L().PROFILE || {}).user_id;
 const myName = () => (L().PROFILE || {}).name || '';
@@ -66,7 +66,14 @@ async function load() {
   try { S.cals = await L().rest('calendars?select=*&active=is.true&order=sort') || []; }
   catch (e) { S.el.innerHTML = '<div class="warn">Graafikut ei saanud laadida: ' + esc(e.message) + '<br><small>Kas v8 SQL on Supabase\'is käivitatud?</small></div>'; return; }
   const va = L().viewAs; if (va) S.cals = S.cals.filter(c => va.cals.includes(c.id) || va.objects.includes(c.object_id));
-  if (!S.cals.length) { S.el.innerHTML = '<div class="warn">Sul pole veel ühtegi graafikut. Küsi juhilt, et ta lisaks sind objekti või graafiku inimeste hulka.</div>'; return; }
+  const isAdm = (L().PROFILE || {}).role === 'admin';
+  if (S.obj) S.cals = S.cals.filter(c => c.object_id === S.obj);
+  if (!S.cals.length) {
+    const o = objOf(S.obj);
+    S.el.innerHTML = `<div class="gtop"><div><h2>Tööaeg ja graafik</h2><div class="hsub">${o ? esc(o.name) : ''}</div></div></div><div class="warn">${o ? `Objektil <b>${esc(o.name)}</b> pole veel graafikut.` : 'Sul pole veel ühtegi graafikut. Küsi juhilt, et ta lisaks sind objekti või graafiku inimeste hulka.'}</div>${o && isAdm && !va ? '<div class="act" style="justify-content:flex-start"><button class="pmb" data-g="newcal">＋ Loo graafik</button></div>' : ''}`;
+    const b = S.el.querySelector('[data-g=newcal]'); if (b) b.onclick = () => newCal();
+    return;
+  }
   if (!S.cals.some(c => c.id === S.cal)) S.cal = L().LS.get('gcal', '') && S.cals.some(c => c.id === L().LS.get('gcal', '')) ? L().LS.get('gcal', '') : S.cals[0].id;
   S.view = L().LS.get('gview', 'week');
   await loadCal(); icsSync();
@@ -131,14 +138,20 @@ function side() {
   h += `<div class="gbox gleg"><h4>Tähised</h4><span class="gs g9">9 h</span><span class="gs g8">8 h</span><span class="gs gx">6 h</span>${Object.entries(GCFG.CODES).map(([k, v]) => `<span class="gs g${k}">${k}</span> ${esc(v)}`).join(' ')}<br><span class="ge ginstall">Paigaldus</span> <span class="ge gmeeting">Koosolek</span> <span class="gs got un">+2 h ül</span> kooskõlastamata</div>`;
   return h;
 }
+const objOf = id => (L().OBJS || []).find(o => o.id === id);
+async function newCal() {
+  const o = objOf(S.obj) || {}; const nm = prompt('Graafiku nimi (nt linn või kauplus):', o.sub || o.name || ''); if (!nm || !nm.trim()) return;
+  const base = (S.obj || 'CAL') + '_' + nm.trim().toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g, '').slice(0, 10);
+  try { await L().rest('calendars', { method: 'POST', body: JSON.stringify({ id: base + '_' + Date.now().toString(36).slice(-4), object_id: S.obj, name: nm.trim(), sort: 9, active: true }) }); L().toast('Graafik loodud – lisa „Inimesed“'); load(); } catch (e) { L().toast('Viga: ' + e.message); }
+}
 function render() {
   const el = S.el; if (!el) return;
   const isAdm = (L().PROFILE || {}).role === 'admin';
-  el.innerHTML = `<div class="gtop"><div><h2>Tööaeg ja graafik</h2><div class="hsub">${esc((S.cals.find(c => c.id === S.cal) || {}).name || '')}${S.all ? '' : ' · ainult sinu graafik'}</div></div>
-    ${S.cals.length > 1 ? `<div class="gseg">${S.cals.map(c => `<button data-cal="${esc(c.id)}"${c.id === S.cal ? ' class="on"' : ''}>${esc(c.name)}</button>`).join('')}</div>` : ''}
+  el.innerHTML = `<div class="gtop"><div><h2>Tööaeg ja graafik</h2><div class="hsub">${esc(((objOf((S.cals.find(c => c.id === S.cal) || {}).object_id) || {}).name || '') + ' · ' + ((S.cals.find(c => c.id === S.cal) || {}).name || ''))}${S.all ? '' : ' · ainult sinu graafik'}</div></div>
+    ${S.cals.length > 1 ? `<div class="gseg">${S.cals.map(c => `<button data-cal="${esc(c.id)}"${c.id === S.cal ? ' class="on"' : ''}>${esc((!S.obj && new Set(S.cals.map(x => x.object_id)).size > 1 ? ((objOf(c.object_id) || {}).name || '') + ' · ' : '') + c.name)}</button>`).join('')}</div>` : ''}
     <div class="gseg"><button data-v="week"${S.view === 'week' ? ' class="on"' : ''}>Nädal</button><button data-v="month"${S.view === 'month' ? ' class="on"' : ''}>Kuu</button></div>
     <div class="gnav"><button data-g="prev">◀</button><button data-g="today">Täna</button><button data-g="next">▶</button><b>${esc(title())}</b></div><span class="gsp"></span>
-    <div class="gbtn">${!S.edit && can('cal_req') ? '<button data-g="req">✉ Saada soov</button>' : ''}${(S.me && can('cal_ot')) || S.edit ? '<button data-g="ot">＋ Ületunnid</button>' : ''}${S.edit ? '<button data-g="ev">＋ Sündmus</button><button data-g="ppl">Inimesed</button>' : ''}${S.edit && S.view === 'week' ? '<button data-g="copy" title="Kopeeri eelmise nädala vahetused tühjadele päevadele">⧉ Eelmine nädal</button>' : ''}${S.edit ? '<button data-g="imp">⇪ Impordi Excel</button>' : ''}${can('cal_export') ? '<button data-g="exp">⇩ Excel</button>' : ''}${isAdm ? '<button data-g="ics">Teams</button>' : ''}</div></div>
+    <div class="gbtn">${!S.edit && can('cal_req') ? '<button data-g="req">✉ Saada soov</button>' : ''}${(S.me && can('cal_ot')) || S.edit ? '<button data-g="ot">＋ Ületunnid</button>' : ''}${S.edit ? '<button data-g="ev">＋ Sündmus</button><button data-g="ppl">Inimesed</button>' : ''}${S.edit && S.view === 'week' ? '<button data-g="copy" title="Kopeeri eelmise nädala vahetused tühjadele päevadele">⧉ Eelmine nädal</button>' : ''}${S.edit ? '<button data-g="imp">⇪ Impordi Excel</button>' : ''}${can('cal_export') ? '<button data-g="exp">⇩ Excel</button>' : ''}${isAdm ? '<button data-g="ics">Teams</button>' : ''}${isAdm && S.obj && !L().viewAs ? '<button data-g="newcal" title="Lisa sellele objektile veel üks graafik">＋ Graafik</button>' : ''}</div></div>
     <div class="gbody"><div class="gscroll">${S.view === 'week' ? weekGrid() : monthGrid()}</div><aside class="gside">${side()}</aside></div>`;
   el.querySelectorAll('[data-cal]').forEach(b => b.onclick = async () => { S.cal = b.dataset.cal; L().LS.set('gcal', S.cal); await loadCal(); icsSync(); });
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { S.view = b.dataset.v; L().LS.set('gview', S.view); await reload(); });
@@ -151,7 +164,7 @@ function render() {
 const move = k => { if (S.view === 'week') S.ref = addD(S.ref, 7 * k); else S.ref = new Date(S.ref.getFullYear(), S.ref.getMonth() + k, 1); reload(); };
 const ACT = {
   prev: () => move(-1), next: () => move(1), today: () => { S.ref = new Date(); reload(); },
-  req: () => reqForm(), ot: () => otForm(S.me && S.me.id, L().today()), ev: () => evForm(null), ppl: () => peopleForm(), copy: () => copyWeek(), imp: () => importXlsx(), exp: () => exportXlsx(), ics: () => icsForm(),
+  req: () => reqForm(), ot: () => otForm(S.me && S.me.id, L().today()), ev: () => evForm(null), ppl: () => peopleForm(), copy: () => copyWeek(), newcal: () => newCal(), imp: () => importXlsx(), exp: () => exportXlsx(), ics: () => icsForm(),
 };
 
 // ---------- muutmine ----------
@@ -339,5 +352,5 @@ async function icsForm() {
   C.querySelector('#giS').onclick = async () => { try { await saveU(); const r = await fn('ics-sync', { cal_id: S.cal, force: true }); L().toast(r.skipped ? 'Vahele jäetud: ' + r.skipped : 'Koosolekuid: ' + r.events); $close(); reload(); } catch (e) { L().toast('Viga: ' + e.message); } };
 }
 
-window.Graafik = { open(el) { S.el = el; load(); }, _t: { hol, dayNorm, isShort, days, stats, S } };
+window.Graafik = { open(el, obj) { S.el = el; S.obj = obj || ''; load(); }, _t: { hol, dayNorm, isShort, days, stats, S } };
 })();

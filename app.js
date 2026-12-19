@@ -320,7 +320,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'users') usersForm();
   else if (v === 'wh') warehousesForm();
   else if (v === 'hist') historyForm('');
-  else if (v === 'sched') openSched();
+  else if (v === 'sched') openSched(HOMEV.v === 'obj' ? HOMEV.o : '');
   else if (v === 'roles') rolesForm();
   else if (v === 'viewas') viewAsForm();
   else if (v === 'theme') toggleDark();
@@ -372,7 +372,7 @@ const PROJECT_ACTIONS = {
   front: () => { if (isPM()) toggleFrontMode(); else { F.has('front') ? F.delete('front') : F.add('front'); applyF(); } },
   cal: () => $('bCal').click(), tab: () => $('bTab').click(), pick: () => $('bPick').click(),
   hist: () => historyForm(PID), act: () => actForm(), inv: () => inviteForm(PID), wh: () => warehousesForm(), pset: () => projectForm(PROJ),
-  sched: async () => { if ($('dlg').classList.contains('open')) closeCard(); clearInterval(syncTimer); P = null; FRONT_MODE = false; await showHome(false); openSched(); },
+  sched: async () => { const oid = (PROJ && PROJ.object_id) || ''; if ($('dlg').classList.contains('open')) closeCard(); clearInterval(syncTimer); P = null; FRONT_MODE = false; await showHome(false); openSched(oid); },
   users: () => usersForm(), theme: () => toggleDark(), design: () => designForm(), home: () => goHome(), out: () => logout(),
   filters: () => document.body.classList.toggle('fopen'), more: () => $('menu').classList.toggle('open'),
 };
@@ -429,7 +429,7 @@ async function historyForm(pid) {
   load();
 }
 const menuItems = () => (CFG.MENU || []).filter(m => (!m.roles || m.roles.includes(PROFILE.role)) && (!m.perm || can(m.perm)));
-function openSched() { screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('sched'); if (window.Graafik) window.Graafik.open($('sched')); else $('sched').innerHTML = '<div class="warn">Graafiku moodul ei laadinud.</div>'; }
+function openSched(oid) { screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('sched'); if (oid) HOMEV = { v: 'obj', o: oid }; if (window.Graafik) window.Graafik.open($('sched'), oid || ''); else $('sched').innerHTML = '<div class="warn">Graafiku moodul ei laadinud.</div>'; }
 function navCount(k) { if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
 function buildPnav() {
   const o = OBJS.find(x => x.id === PROJ.object_id);
@@ -1351,7 +1351,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { get viewAs() { return VIEW_AS; }, rest, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; } };
+window.LP = { get viewAs() { return VIEW_AS; }, rest, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {
