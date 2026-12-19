@@ -225,6 +225,7 @@ header.top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-botto
 
 
 /* ===== v18: plaanivaade uues kujunduses (body.nd) ===== */
+.planbox{cursor:grab}.planbox .mk,.planbox .zoom{cursor:pointer}.planbox.panning,.planbox.panning *{cursor:grabbing!important;user-select:none}
 .pnav,.ptab,.pcrumb,.pring,.chip .lb,.chip .fsep,.fsep{display:none}
 .chip .v1{display:inline}
 .tdot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-left:6px}
@@ -246,7 +247,7 @@ body.nd .pnav .nuser{padding:10px;border-top:1px solid #1E293B;margin-top:8px;fo
 body.nd .pnav .nuser span{color:#64748B;font-size:12px}
 .ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
 body.nd .pmain{flex:1;min-width:0;display:flex;flex-direction:column}
-body.nd #app .wrap{padding:14px 20px 14px;max-width:none;flex:1;display:flex;flex-direction:column;min-height:0}
+body.nd #app .wrap{margin:0;width:100%;box-sizing:border-box;padding:14px 20px 14px;max-width:none;flex:1;display:flex;flex-direction:column;min-height:0}
 body.nd header.top{flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 body.nd header.top .hlogo,body.nd header.top #bList,body.nd header.top #bCal,body.nd header.top #bFrontSet,body.nd header.top .mwrap{display:none}
 body.nd .pcrumb{display:block;font-size:13px;color:var(--mu)}.pcrumb a{color:inherit}
@@ -279,7 +280,9 @@ body.nd .fsep{display:inline-block;width:1px;height:30px;background:var(--ln);ma
 body.nd .chip.clr{margin-left:auto;background:var(--cd,#fff);box-shadow:none;border:1px solid var(--ln);color:var(--mu);padding:7px 12px;font-size:13px}
 body.nd .chip.clr.off{opacity:.45;cursor:default}
 body:not(.nd) .chip.clr.off{display:none}
-body.nd .main{flex:1;min-height:0}
+body.nd .main{flex:1;min-height:0;min-width:0;width:100%}
+body.nd #app .wrap,body.nd .pmain{min-width:0}
+body.nd .planbox{width:100%;max-width:100%}
 body.nd .planbox{border:0;border-radius:20px;box-shadow:0 0 0 1px var(--ln);background:var(--cd,#fff);height:calc(100vh - 210px)}
 body.nd .zoom button{border-radius:10px;border:1px solid var(--ln);background:var(--cd,#fff);color:var(--tx)}
 body.nd .mk{border:2px solid #fff;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -569,6 +572,6 @@ body.dark .frontbar{background:#0f2540;border-color:#2F7BD0}
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
 <script src="config.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

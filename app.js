@@ -511,6 +511,24 @@ let pinch = null;
 pb.addEventListener('touchstart', e => { if (e.touches.length === 2) { const [a, b] = e.touches; const r = pb.getBoundingClientRect(); pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom, cx: (a.clientX + b.clientX) / 2 - r.left, cy: (a.clientY + b.clientY) / 2 - r.top }; } }, { passive: true });
 pb.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { e.preventDefault(); const [a, b] = e.touches; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const nz = pinch.z * d / pinch.d; if (Math.abs(nz - zoom) / zoom > 0.04) setZoom(nz, pinch.cx, pinch.cy); } }, { passive: false });
 pb.addEventListener('touchend', () => { pinch = null; });
+// hiirega lohistamine (pan): rulliku vajutus või vasak nupp plaani tühjal kohal
+let pan = null;
+pb.addEventListener('mousedown', e => {
+  const mid = e.button === 1, left = e.button === 0 && !e.target.closest('.mk,.zoom,button,a,input');
+  if (!mid && !left) return;
+  if (mid) e.preventDefault();
+  pan = { x: e.clientX, y: e.clientY, sl: pb.scrollLeft, st: pb.scrollTop, moved: false, mid };
+  if (mid) pb.classList.add('panning');
+});
+window.addEventListener('mousemove', e => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+  if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+  pan.moved = true; pb.classList.add('panning');
+  pb.scrollLeft = pan.sl - dx; pb.scrollTop = pan.st - dy; e.preventDefault();
+});
+window.addEventListener('mouseup', () => { if (pan) { pb.classList.remove('panning'); pan = null; } });
+pb.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
 window.addEventListener('resize', () => setZoom(zoom));
 
 const HOUSES = new Set();
