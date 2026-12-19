@@ -36,6 +36,22 @@ window.LP_CFG = {
 
   // projekti külgmenüü (arvutis vasakul ülalt alla, telefonis „Rohkem“ all).
   // roles: kes näeb; act: tegevuse nimi rakenduses (vt PROJECT_ACTIONS app.js-is)
+  // rollid (nimed) ja õigused, mida admin saab rollidele anda/ära võtta (👥 → 🔐 Rollid ja õigused)
+  ROLES: { admin: 'Administraator', pm: 'Projektijuht', store_mgr: 'Kauplusejuhataja', store: 'Kaupluse töötaja', installer: 'Paigaldaja', builder: 'Ehitaja' },
+  PERMS: [
+    { sec: 'Tööaeg ja graafik' },
+    { id: 'cal_view', label: 'Näeb graafikut', hint: 'oma objekti graafik või kui on graafiku inimeste hulgas' },
+    { id: 'cal_all', label: 'Näeb kõigi inimeste graafikut', hint: 'ilma selleta ainult enda rida' },
+    { id: 'cal_edit', label: 'Muudab graafikut otse', hint: 'vahetused, sündmused, inimesed, kinnitab soovid ja ületunnid' },
+    { id: 'cal_req', label: 'Saab saata muutmissoovi' },
+    { id: 'cal_ot', label: 'Saab ise ületunde märkida', hint: 'läheb tabelisse kooskõlastamata märkega' },
+    { id: 'cal_export', label: 'Excel büroole' },
+    { sec: 'Projektid' },
+    { id: 'hist', label: 'Muudatuste ajalugu ja taastamine' },
+  ],
+  // kui õiguste tabelit pole veel andmebaasis (v8 SQL käivitamata)
+  PERM_DEFAULTS: { pm: ['cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'hist'], store_mgr: ['cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export'], store: ['cal_view', 'cal_req', 'cal_ot'], installer: ['cal_view', 'cal_req', 'cal_ot'] },
+
   MENU: [
     { sec: 'Projekt' },
     { id: 'plan', label: 'Plaan', icon: 'map', act: 'plan' },
@@ -43,12 +59,13 @@ window.LP_CFG = {
     { id: 'front', label: 'Aktiivne front', icon: 'front', act: 'front', count: 'front' },
     { id: 'cal', label: 'Kalender ja päevaraport', icon: 'cal', act: 'cal' },
     { id: 'tab', label: 'Paigaldused (tabel)', icon: 'chart', act: 'tab' },
+    { id: 'sched', label: 'Tööaeg ja graafik', icon: 'week', act: 'sched', perm: 'cal_view' },
     { sec: 'Projektijuht', roles: ['admin', 'pm'] },
     { id: 'pick', label: 'Komplekteerimine', icon: 'layers', act: 'pick', roles: ['admin', 'pm', 'installer'] },
     { id: 'act', label: 'Akt', icon: 'doc', act: 'act', roles: ['admin', 'pm'] },
     { id: 'inv', label: 'Liikmed ja kutse', icon: 'userplus', act: 'inv', roles: ['admin', 'pm'] },
     { id: 'wh', label: 'Laod', icon: 'stack', act: 'wh', roles: ['admin', 'pm'] },
-    { id: 'hist', label: 'Ajalugu', icon: 'clock', act: 'hist', roles: ['admin', 'pm'] },
+    { id: 'hist', label: 'Ajalugu', icon: 'clock', act: 'hist', perm: 'hist' },
     { id: 'pset', label: 'Projekti seaded', icon: 'gear', act: 'pset', roles: ['admin', 'pm'] },
   ],
 
@@ -74,5 +91,6 @@ window.LP_CFG = {
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    week: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/>',
   },
 };
