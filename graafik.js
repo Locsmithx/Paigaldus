@@ -50,6 +50,7 @@ async function restAll(path) { let out = []; for (let o = 0; o < 20000; o += 100
 const vRange = () => { if (S.view === 'week') { const m = monday(S.ref); return [iso(m), iso(addD(m, 6))]; } return mRange(S.ref.getFullYear(), S.ref.getMonth()); };
 const vis = () => S.people.filter(p => p.active && (S.all || p.user_id === uid()));
 const shift = (pid, d) => (S.sh[pid] || {})[d] || '';
+const hasShifts = (a, b, pv) => (pv || vis()).some(p => Object.keys(S.sh[p.id] || {}).some(d => d >= a && d <= b));
 const pName = id => (S.people.find(p => p.id === id) || {}).name || '–';
 
 function stats(p, a, b) {
@@ -93,7 +94,8 @@ async function loadRange() {
     sh.forEach(r => { (S.sh[r.person_id] = S.sh[r.person_id] || {})[r.day] = r.val; }); S.ot = ot || [];
   }
   S.ev = await L().rest(`cal_events?select=*&cal_id=eq.${S.cal}&day=lte.${b}&or=(day.gte.${a},day_to.gte.${a})&order=day,t_from`) || [];
-  S.loaded = [qa, qb];
+  S.loaded = [qa, qb]; S.next = '';
+  if (ids.length && !hasShifts(a, b)) { try { const n = await L().rest(`cal_shifts?select=day&person_id=in.(${ids})&day=gt.${b}&order=day&limit=1`) || []; S.next = n.length ? n[0].day : ''; } catch (e) { } }
 }
 async function icsSync() {
   if (L().viewAs) return; const k = 'ics_' + S.cal, last = L().LS.get(k, 0); if (Date.now() - last < 15 * 60000) return; L().LS.set(k, Date.now());
@@ -115,7 +117,7 @@ function weekGrid() {
   if (ds.some(d => evOn(d, null).length)) h += `<tr class="gall"><th class="gn">Kõik</th>${ds.map(d => `<td>${evOn(d, null).map(evChip).join('')}</td>`).join('')}<td></td></tr>`;
   pv.forEach(p => { const st = stats(p, a, b); h += `<tr><th class="gn">${esc(p.name)}</th>${ds.map(d => `<td class="gc${S.edit || p.id === (S.me || {}).id ? ' gk' : ''}${holName(d) ? ' hol' : isWE(d) ? ' we' : ''}" data-p="${p.id}" data-d="${d}">${chip(shift(p.id, d))}${S.ot.filter(o => o.person_id === p.id && o.day === d).map(o => `<span class="gs got${o.approved ? '' : ' un'}">+${o.hours} h ül</span>`).join('')}${evOn(d, p.id).map(evChip).join('')}</td>`).join('')}<td class="gtot">${sgn(st.w).replace('+', '')} h</td></tr>`; });
   if (!pv.length) h += `<tr><td colspan="9" class="sub">${S.edit ? 'Graafikus pole veel inimesi – lisa need nupust „Inimesed“.' : 'Sind pole selle graafiku inimeste hulgas.'}</td></tr>`;
-  if (S.all && pv.length > 1) h += `<tr class="gcov"><th class="gn">9 h kaetud</th>${ds.map(d => { if (!isWork(d)) return '<td></td>'; const w = pv.filter(p => num(shift(p.id, d)) >= 9); return `<td class="${w.length ? 'ok' : 'bad'}">${w.length ? '✓ ' + esc(w.map(p => p.name).join(', ')) : '⚠ keegi pole 9 h'}</td>`; }).join('')}<td></td></tr>`;
+  if (S.all && pv.length > 1 && hasShifts(a, b, pv)) h += `<tr class="gcov"><th class="gn">9 h kaetud</th>${ds.map(d => { if (!isWork(d) || !pv.some(p => shift(p.id, d))) return '<td></td>'; const w = pv.filter(p => num(shift(p.id, d)) >= 9); return `<td class="${w.length ? 'ok' : 'bad'}">${w.length ? '✓ ' + esc(w.map(p => p.name).join(', ')) : '⚠ keegi pole 9 h'}</td>`; }).join('')}<td></td></tr>`;
   return h + '</table>';
 }
 function monthGrid() {
@@ -123,18 +125,18 @@ function monthGrid() {
   let h = `<table class="gm"><tr><th class="gn"></th>${ds.map(d => dayHead(d, 1)).join('')}<th>Kokku</th><th>Norm</th><th>Vahe</th></tr>`;
   pv.forEach(p => { const st = stats(p, a, b); h += `<tr><th class="gn">${esc(p.name)}</th>${ds.map(d => { const v = shift(p.id, d), ot = S.ot.filter(o => o.person_id === p.id && o.day === d), ins = evOn(d, p.id).some(e => e.kind === 'install'); return `<td class="gc${S.edit || p.id === (S.me || {}).id ? ' gk' : ''}${holName(d) ? ' hol' : isWE(d) ? ' we' : ''} v${esc(/^[0-9]/.test(v) ? (num(v) >= 9 ? '9' : num(v) >= 7 ? '8' : 'x') : v)}" data-p="${p.id}" data-d="${d}">${esc(v)}${ot.length ? `<sup class="${ot.every(o => o.approved) ? '' : 'un'}">+${ot.reduce((s, o) => s + +o.hours, 0)}</sup>` : ''}${ins ? '<i class="gdot"></i>' : ''}</td>`; }).join('')}<td><b>${st.w}</b></td><td>${st.n}</td><td class="${st.v > 0 ? 'pos' : st.v < 0 ? 'neg' : ''}">${sgn(st.v)}</td></tr>`; });
   h += `<tr class="gnorm"><th class="gn">Norm (1,0)</th>${ds.map(d => `<td>${dayNorm(d) || ''}</td>`).join('')}<td></td><td><b>${ds.reduce((s, d) => s + dayNorm(d), 0)}</b></td><td></td></tr>`;
-  if (S.all && pv.length > 1) h += `<tr class="gcov"><th class="gn">9 h kaetud</th>${ds.map(d => !isWork(d) ? '<td></td>' : pv.some(p => num(shift(p.id, d)) >= 9) ? '<td class="ok">✓</td>' : '<td class="bad">⚠</td>').join('')}<td colspan="3"></td></tr>`;
+  if (S.all && pv.length > 1 && hasShifts(a, b, pv)) h += `<tr class="gcov"><th class="gn">9 h kaetud</th>${ds.map(d => !isWork(d) || !pv.some(p => shift(p.id, d)) ? '<td></td>' : pv.some(p => num(shift(p.id, d)) >= 9) ? '<td class="ok">✓</td>' : '<td class="bad">⚠</td>').join('')}<td colspan="3"></td></tr>`;
   return h + '</table>';
 }
 function side() {
-  const y = S.ref.getFullYear(), q = qOf(vRange()[0]), [qa, qb] = qRange(y, q), pv = vis();
+  const v0 = vRange()[0], y = +v0.slice(0, 4), q = qOf(v0), [qa, qb] = qRange(y, q), pv = vis();
   const open = S.req.filter(r => r.status === 'open'), mine = S.req.filter(r => r.user_id === uid());
   const otU = S.ot.filter(o => !o.approved && pv.some(p => p.id === o.person_id));
   let h = '';
   if (S.edit) h += `<div class="gbox"><h4>Soovid ${open.length ? `<i class="gcnt">${open.length}</i>` : ''}</h4>${open.map(r => `<div class="greq"><b>${esc(r.user_name || pName(r.person_id))}</b>${r.day ? ' · ' + esc(fmt(r.day)) : ''}<div>${esc(r.text)}</div><div class="gact">${r.day && r.person_id ? `<button data-rq="tv" data-id="${r.id}">→ TV</button>` : ''}<button data-rq="done" data-id="${r.id}">✓ Tehtud</button><button data-rq="deny" data-id="${r.id}">✕ Keeldu</button></div></div>`).join('') || '<div class="sub">Avatud soove pole.</div>'}</div>`;
   else if (can('cal_req')) h += `<div class="gbox"><h4>Minu soovid</h4>${mine.slice(0, 8).map(r => `<div class="greq"><span class="gst ${r.status}">${{ open: 'ootel', done: 'tehtud', denied: 'tagasi lükatud' }[r.status]}</span>${r.day ? ' ' + esc(fmt(r.day)) : ''}<div>${esc(r.text)}</div>${r.answer ? `<div class="sub">↳ ${esc(r.answer)}</div>` : ''}</div>`).join('') || '<div class="sub">Soove pole.</div>'}<button class="pmb" data-g="req">Saada soov</button></div>`;
   if (otU.length) h += `<div class="gbox"><h4>Kooskõlastamata ületunnid</h4>${otU.map(o => `<div class="greq"><b>${esc(pName(o.person_id))}</b> · ${esc(fmt(o.day))} · +${o.hours} h${o.note ? `<div>${esc(o.note)}</div>` : ''}${S.edit ? `<div class="gact"><button data-oa="${o.id}">✓ Kooskõlasta</button></div>` : ''}</div>`).join('')}</div>`;
-  h += `<div class="gbox"><h4>${q + 1}. kvartal ${y}</h4><div class="sub">${esc(fmt(qa))} – ${esc(fmt(qb))} · summeeritud tööaeg</div>${pv.map(p => { const st = stats(p, qa, qb); return `<div class="gq"><b>${esc(p.name)}</b><span>${st.w} / ${st.n} h</span><span class="${st.v > 0 ? 'pos' : st.v < 0 ? 'neg' : ''}">${sgn(st.v)} h</span>${st.oa || st.ou ? `<small>ületunnid: ${st.oa} h kooskõlastatud${st.ou ? `, <b class="neg">${st.ou} h kooskõlastamata</b>` : ''}</small>` : ''}</div>`; }).join('') || '<div class="sub">–</div>'}<div class="gwarn">${esc(GCFG.NOTE)}</div></div>`;
+  h += `<div class="gbox"><h4>${q + 1}. kvartal ${y}</h4><div class="sub">${esc(fmt(qa))} – ${esc(fmt(qb))} · summeeritud tööaeg</div>${pv.map(p => { const st = stats(p, qa, qb); if (!hasShifts(qa, qb, [p]) && !st.oa && !st.ou) return `<div class="gq"><b>${esc(p.name)}</b><span class="sub">graafik tegemata</span><span></span></div>`; return `<div class="gq"><b>${esc(p.name)}</b><span>${st.w} / ${st.n} h</span><span class="${st.v > 0 ? 'pos' : st.v < 0 ? 'neg' : ''}">${sgn(st.v)} h</span>${st.oa || st.ou ? `<small>ületunnid: ${st.oa} h kooskõlastatud${st.ou ? `, <b class="neg">${st.ou} h kooskõlastamata</b>` : ''}</small>` : ''}</div>`; }).join('') || '<div class="sub">–</div>'}<div class="gwarn">${esc(GCFG.NOTE)}</div></div>`;
   h += `<div class="gbox gleg"><h4>Tähised</h4><span class="gs g9">9 h</span><span class="gs g8">8 h</span><span class="gs gx">6 h</span>${Object.entries(GCFG.CODES).map(([k, v]) => `<span class="gs g${k}">${k}</span> ${esc(v)}`).join(' ')}<br><span class="ge ginstall">Paigaldus</span> <span class="ge gmeeting">Koosolek</span> <span class="gs got un">+2 h ül</span> kooskõlastamata</div>`;
   return h;
 }
@@ -152,7 +154,7 @@ function render() {
     <div class="gseg"><button data-v="week"${S.view === 'week' ? ' class="on"' : ''}>Nädal</button><button data-v="month"${S.view === 'month' ? ' class="on"' : ''}>Kuu</button></div>
     <div class="gnav"><button data-g="prev">◀</button><button data-g="today">Täna</button><button data-g="next">▶</button><b>${esc(title())}</b></div><span class="gsp"></span>
     <div class="gbtn">${!S.edit && can('cal_req') ? '<button data-g="req">✉ Saada soov</button>' : ''}${(S.me && can('cal_ot')) || S.edit ? '<button data-g="ot">＋ Ületunnid</button>' : ''}${S.edit ? '<button data-g="ev">＋ Sündmus</button><button data-g="ppl">Inimesed</button>' : ''}${S.edit && S.view === 'week' ? '<button data-g="copy" title="Kopeeri eelmise nädala vahetused tühjadele päevadele">⧉ Eelmine nädal</button>' : ''}${S.edit ? '<button data-g="imp">⇪ Impordi Excel</button>' : ''}${can('cal_export') ? '<button data-g="exp">⇩ Excel</button>' : ''}${isAdm ? '<button data-g="ics">Teams</button>' : ''}${isAdm && S.obj && !L().viewAs ? '<button data-g="newcal" title="Lisa sellele objektile veel üks graafik">＋ Graafik</button>' : ''}</div></div>
-    <div class="gbody"><div class="gscroll">${S.view === 'week' ? weekGrid() : monthGrid()}</div><aside class="gside">${side()}</aside></div>`;
+    ${S.next ? `<div class="gnext">Selles vaates graafikut pole. Graafik jätkub <b>${esc(S.next.slice(8) + '.' + S.next.slice(5, 7) + '.' + S.next.slice(0, 4))}</b> <button data-g="gonext">Mine sinna →</button></div>` : ''}<div class="gbody"><div class="gscroll">${S.view === 'week' ? weekGrid() : monthGrid()}</div><aside class="gside">${side()}</aside></div>`;
   el.querySelectorAll('[data-cal]').forEach(b => b.onclick = async () => { S.cal = b.dataset.cal; L().LS.set('gcal', S.cal); await loadCal(); icsSync(); });
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { S.view = b.dataset.v; L().LS.set('gview', S.view); await reload(); });
   el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => ACT[b.dataset.g]());
@@ -164,7 +166,7 @@ function render() {
 const move = k => { if (S.view === 'week') S.ref = addD(S.ref, 7 * k); else S.ref = new Date(S.ref.getFullYear(), S.ref.getMonth() + k, 1); reload(); };
 const ACT = {
   prev: () => move(-1), next: () => move(1), today: () => { S.ref = new Date(); reload(); },
-  req: () => reqForm(), ot: () => otForm(S.me && S.me.id, L().today()), ev: () => evForm(null), ppl: () => peopleForm(), copy: () => copyWeek(), newcal: () => newCal(), imp: () => importXlsx(), exp: () => exportXlsx(), ics: () => icsForm(),
+  req: () => reqForm(), ot: () => otForm(S.me && S.me.id, L().today()), ev: () => evForm(null), ppl: () => peopleForm(), copy: () => copyWeek(), gonext: () => { S.ref = D(S.next); reload(); }, newcal: () => newCal(), imp: () => importXlsx(), exp: () => exportXlsx(), ics: () => icsForm(),
 };
 
 // ---------- muutmine ----------
