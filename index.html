@@ -471,6 +471,52 @@ body.dark a{color:#7fb2ec}
 body.dark .huser{color:#7fb2ec}
 body.dark .frontbar{background:#0f2540;border-color:#2F7BD0}
 
+/* ---------- v25: töö / sündmuse aken ---------- */
+#card2:has(.gev){width:min(1180px,96vw);max-width:none;padding:0;overflow:hidden}
+.gev{display:flex;flex-direction:column;height:min(780px,88vh);background:var(--bg,#F3F4F6);font-size:14px}
+.gevbar{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--cd,#fff);border-bottom:1px solid var(--ln,#E5E7EB)}
+.gevbar>button{border:1px solid var(--ln,#E5E7EB);background:var(--cd,#fff);color:inherit;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.gevbar>button.pmb{background:var(--b,#145FAC);color:#fff;border-color:transparent;font-weight:600}
+.gevmain{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px;flex:1;min-height:0}
+.gevl{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.gevc{background:var(--cd,#fff);border:1px solid var(--ln,#E5E7EB);border-radius:12px;padding:4px 18px}
+.gr{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid var(--ln,#E5E7EB);position:relative}.gr:last-child{border-bottom:0}
+.gi{width:22px;flex:none;text-align:center;color:var(--mu,#6B7280);font-size:16px}
+.gdotc{width:10px;height:10px;border-radius:50%;background:#EA580C;margin:0 6px;flex:none}
+.gev input:not([type=checkbox]),.gev select,.gev textarea{font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid transparent;padding:7px 2px;outline:none;min-width:0}
+.gev input:not([type=checkbox]):focus,.gev select:focus{border-bottom-color:var(--b,#145FAC)}
+.gr>input,.gr>select{flex:1}.getit{font-size:19px;font-weight:500}
+.gppl{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative}.gppl input{flex:1;min-width:120px}
+.gchip{background:#E0E7FF;color:#3730A3;border-radius:999px;padding:3px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center}.gchip b{cursor:pointer;opacity:.7}
+body.dark .gchip{background:#3730A355;color:#C7D2FE}
+.gdd{position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--cd,#fff);border-radius:8px;box-shadow:0 8px 24px #0003;max-height:220px;overflow:auto}.gdd:empty{display:none}.gdd>div{padding:8px 12px;cursor:pointer}.gdd>div:hover{background:var(--bg,#F3F4F6)}
+.gtime{flex:1;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.gtime input[type=date]{width:150px}.gtime input[type=time]{width:96px}
+.gproj{flex:1;display:flex;gap:10px}.gproj select{flex:1}.gproj input{width:150px}
+.gevn{display:flex;gap:14px;padding:12px 18px;flex:1;min-height:200px}.gevn .gi{padding-top:8px}
+.gnb{flex:1;display:flex;flex-direction:column;border:1px solid var(--ln,#E5E7EB);border-radius:8px;overflow:hidden}
+.gnb textarea{flex:1;min-height:120px;resize:vertical;padding:10px 12px!important;border:0!important}
+.gnbar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--bg,#F3F4F6)}.gnbar label{cursor:pointer;padding:5px 10px;border-radius:6px}.gnbar label:hover{background:var(--cd,#fff)}
+.gfl{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px}.gfl:not(:empty){padding:8px 10px}.gfile{background:var(--bg,#F3F4F6);border-radius:6px;padding:4px 8px;font-size:13px}.gfile b{cursor:pointer;margin-left:4px;color:#B91C1C}.gfl a{color:var(--b,#145FAC)}
+.gnote2{white-space:pre-wrap;background:var(--bg,#F3F4F6);border-radius:8px;padding:8px 10px}
+.gevr{background:var(--cd,#fff);border:1px solid var(--ln,#E5E7EB);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.gdh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--ln,#E5E7EB)}.gdh button{border:0;background:none;font-size:20px;cursor:pointer;color:inherit;padding:0 6px}
+.gallrow{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px 6px 52px;border-bottom:1px solid var(--ln,#E5E7EB);min-height:34px}.gallrow .ge{display:inline-block;margin:0;max-width:100%}
+.gtl{flex:1;overflow:auto}.gtlin{position:relative;margin:6px 0}
+.gh{position:absolute;left:0;right:0;border-top:1px solid var(--ln,#E5E7EB);height:44px}.gh::after{content:'';position:absolute;left:44px;right:0;top:22px;border-top:1px dashed var(--ln,#E5E7EB)}.gh span{position:absolute;left:10px;top:4px;font-size:12px;color:var(--mu,#6B7280)}
+.gblk{position:absolute;left:50px;right:8px;border-radius:6px;padding:3px 8px;font-size:12.5px;overflow:hidden;background:#E5E7EB;color:#374151;border-left:4px solid #9CA3AF;cursor:default}.gblk small{display:block;opacity:.8}
+.gblk.ginstall{background:#DCFCE7;color:#166534;border-color:#16A34A}.gblk.gmeeting{background:#F3E8FF;color:#6B21A8;border-color:#9333EA}
+.gblk.gnew,.ge.gnew{background:#22C55E;color:#fff;border-color:#15803D;z-index:2;box-shadow:0 2px 8px #0002}
+.gtlin{cursor:copy}
+.pften{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}.pften label{margin:0!important;font-weight:400}
+.ge.gdrag{cursor:grab}.dragging .gw td.gc{outline:1px dashed #93C5FD;outline-offset:-3px}.gw td.gover{background:#DBEAFE!important;outline:2px solid #2563EB!important}
+@media (max-width:900px){.gev{height:92vh}.gevmain{grid-template-columns:1fr;overflow:auto}.gevr{min-height:340px}.gproj{flex-direction:column}.gproj input{width:auto}}
+/* ---------- v24: märgiste liigutamine, vaatamisõigus ---------- */
+body.movemode #mks .anc{pointer-events:auto;cursor:grab;width:16px;height:16px;margin:-8px 0 0 -8px;background:#DC2626;border:2px solid #fff;box-shadow:0 0 0 2px #DC2626;border-radius:50%;z-index:5;touch-action:none}
+body.movemode #mks .anc.drag{cursor:grabbing;transform:scale(1.4)}
+body.movemode #mks .mk{cursor:grab;touch-action:none}
+body.movemode #pb{outline:3px dashed #DC2626;outline-offset:-3px}
+#mks .anc.moved{box-shadow:0 0 0 2px #9333EA}
+.rob{background:#FEF3C7;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;font-weight:600}
 /* ---------- v21: admini eelvaade ---------- */
 #pvBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:300;background:#B45309;color:#fff;border-radius:999px;padding:7px 8px 7px 16px;font-size:13px;box-shadow:0 6px 20px #0004;display:flex;gap:10px;align-items:center;white-space:nowrap;max-width:96vw;overflow:hidden}
 #pvBar button{border:0;background:#fff;color:#B45309;border-radius:999px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer}
@@ -478,13 +524,25 @@ body.preview{box-shadow:inset 0 0 0 4px #B45309}body.preview .hmain .wrap,body.p
 .pvu{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--ln,#E5E7EB);border-radius:10px;background:var(--in,#fff);color:inherit;font:inherit;cursor:pointer;text-align:left}.pvu span{color:var(--mu,#6B7280)}
 @media (max-width:900px){#pvBar{font-size:11.5px;top:4px}}
 /* ---------- v21: Tööaeg ja graafik ---------- */
-#card2:has(>i.gf) label:not(.gck){display:block;margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--mu,#6B7280)}
-#card2:has(>i.gf) :is(input:not([type=checkbox]):not([type=radio]),select,textarea):not(.tbl *):not(.gq2 *){display:block;width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid var(--ln,#D1D5DB);border-radius:8px;background:var(--in,#fff);color:inherit}
+#card2:has(>i.gf) label:not(.gck):not(.gev *){display:block;margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--mu,#6B7280)}
+#card2:has(>i.gf) :is(input:not([type=checkbox]):not([type=radio]),select,textarea):not(.tbl *):not(.gq2 *):not(.gev *){display:block;width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid var(--ln,#D1D5DB);border-radius:8px;background:var(--in,#fff);color:inherit}
 #card2:has(>i.gf) .tbl input:not([type=checkbox]),#card2:has(>i.gf) .tbl select{font:inherit;padding:5px 6px;border:1px solid var(--ln,#D1D5DB);border-radius:6px;background:var(--in,#fff);color:inherit}
 #card2:has(>i.gf) .gq2 input{font:inherit;padding:8px;border:1px solid var(--ln,#D1D5DB);border-radius:8px}
 #card2:has(>i.gf) .gck input{width:18px;height:18px}
 #card2:has(>i.gf) ol{padding-left:18px;margin:8px 0}
 .nav .ph{display:none}
+/* v27 testimine ja arendus */
+.dvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.dvbar select{width:auto}
+.dvh{margin:16px 0 6px;font-size:14px;color:var(--mut,#667)}
+.dvt,.dvi{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line,#dde);border-radius:10px;margin-bottom:6px;background:var(--card,#fff)}
+.dvt.st-ok{border-left:5px solid #2e7d32}.dvt.st-bug{border-left:5px solid #c62828}.dvt.st-discuss{border-left:5px solid #ef6c00}.dvt.st-skip{opacity:.6}
+.dvn{font-weight:700;min-width:24px;color:var(--mut,#667)}.dvm{flex:1;min-width:0}.dvw{font-weight:600;margin-bottom:2px}
+.dvnote{margin-top:6px;width:100%;font-size:13px;padding:5px 8px}
+.dvs{display:flex;flex-direction:column;gap:4px}.dvs button{font-size:12px;padding:4px 8px;min-width:76px;opacity:.55}.dvs button.on{opacity:1;font-weight:700;color:#fff}
+.tok.on,.tpill.tok{background:#2e7d32;color:#fff}.tbug.on,.tpill.tbug{background:#c62828;color:#fff}.tdis.on,.tpill.tdis{background:#ef6c00;color:#fff}.tskip.on{background:#777;color:#fff}
+.tpill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line,#e5e8ee);vertical-align:middle}
+.dvsel{display:flex;flex-direction:column;gap:4px;width:130px}.dvsel select{font-size:12px;padding:4px}.dvdel{font-size:12px;padding:3px}
+@media(max-width:640px){.dvt,.dvi{flex-wrap:wrap}.dvs{flex-direction:row;flex-wrap:wrap}.dvsel{flex-direction:row;width:100%}}
 #sched{display:none}#home.schedv #sched{display:block}
 #home.schedv .hbar,#home.schedv #hList,#home.schedv #hReq,#home.schedv #hCrumb{display:none}
 body.nd #home.schedv .hmain .wrap{max-width:none}
@@ -586,6 +644,7 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
 <a href="#" data-nav="wh"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg><span>Laod</span></a>
 <a href="#" data-nav="hist" id="navHist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Ajalugu</span></a>
 <a href="#" data-nav="roles" id="navRoles" style="display:none"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Rollid ja õigused</span></a>
+<a href="#" data-nav="dev" id="navDev" style="display:none"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Testimine ja arendus</span></a>
 <a href="#" data-nav="viewas" id="navViewAs" style="display:none"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vaata teise kasutajana</span></a></div>
 <div class="nsp"></div>
 <a href="#" data-nav="theme"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span id="navTheme">Tume</span></a>
@@ -659,8 +718,10 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="config.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="graafik.js?v=23"></script>
+<script src="config.js?v=24"></script>
+<script src="app.js?v=27"></script>
+<script src="graafik.js?v=27"></script>
+<script src="ruumid.js?v=26"></script>
+<script src="arendus.js?v=27"></script>
 </body>
 </html>

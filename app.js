@@ -226,8 +226,8 @@ async function showHome(auto) {
   screen('home'); applyTheme();
   $('hUser').textContent = PROFILE.name + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('navUser').innerHTML = `<b>${esc(PROFILE.name)}</b><span>${esc(ROLE_N[PROFILE.role] || '')}</span>`;
-  $('navPm').style.display = isPM() ? '' : 'none';
-  $('navSched').style.display = can('cal_view') ? '' : 'none'; $('navRoles').style.display = $('navViewAs').style.display = PROFILE.role === 'admin' ? '' : 'none'; $('navHist').style.display = can('hist') ? '' : 'none';
+  $('navPm').style.display = (isPM() || ['members', 'wh', 'hist'].some(can)) ? '' : 'none'; document.querySelector('#nav [data-nav=users]').style.display = can('members') ? '' : 'none'; document.querySelector('#nav [data-nav=wh]').style.display = can('wh') ? '' : 'none';
+  $('navSched').style.display = can('cal_view') ? '' : 'none'; $('navRoles').style.display = $('navViewAs').style.display = $('navDev').style.display = PROFILE.role === 'admin' ? '' : 'none'; $('navHist').style.display = can('hist') ? '' : 'none';
   document.querySelectorAll('#nav .nproj').forEach(a => a.style.display = isStore() ? 'none' : '');
   if (isStore()) { try { PROJECTS = await rest('projects?select=id,name,status&order=name') || []; } catch (e) { } return openSched(); }
   if (PROFILE.role === 'builder') HOMEV = { v: 'all', o: '' };
@@ -260,7 +260,7 @@ function renderHome() {
     const nreq = OBJS.reduce((s, o) => s + (+o.open_requests || 0), 0);
     if (nreq) { $('hReq').innerHTML = `<div class="reqbar">🔔 Ligipääsu taotlusi: <b>${nreq}</b> <button class="pmb" id="hReqB">Vaata</button></div>`; $('hReqB').onclick = requestsForm; }
     $('hList').className = 'plist objs';
-    $('hList').innerHTML = OBJS.map((o, i) => { const pc = pctOf(+o.comp_done || 0, +o.comp || 0); return `<div class="ocard" data-o="${i}">${o.img ? `<img class="oimg" src="${esc(objImg(o))}" style="object-position:${esc(o.img_pos || '50% 50%')}" alt="">` : `<div class="oimg ofb">${esc(o.name)}</div>`}${PROFILE.role === 'admin' ? `<button class="oedit" data-e="${i}">📷 Muuda pilti</button>` : ''}<div class="obd"><div class="otx"><div class="onm">${esc(o.name)}</div><div class="r">${esc(o.sub || '')}</div><div class="r">${objLabel(+o.projects || 0)}</div><div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(+o.comp ? pc : null)}</div></div>`; }).join('') || '<div class="sub">Objekte pole.</div>';
+    $('hList').innerHTML = OBJS.map((o, i) => { const pc = pctOf(+o.comp_done || 0, +o.comp || 0); return `<div class="ocard" data-o="${i}">${o.img ? `<img class="oimg" src="${esc(objImg(o))}" style="object-position:${esc(o.img_pos || '50% 50%')}" alt="">` : `<div class="oimg ofb">${esc(o.name)}</div>`}${can('obj_edit') ? `<button class="oedit" data-e="${i}">📷 Muuda pilti</button>` : ''}<div class="obd"><div class="otx"><div class="onm">${esc(o.name)}</div><div class="r">${esc(o.sub || '')}</div><div class="r">${objLabel(+o.projects || 0)}</div><div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(+o.comp ? pc : null)}</div></div>`; }).join('') || '<div class="sub">Objekte pole.</div>';
     $('hList').querySelectorAll('.ocard').forEach(c => c.onclick = () => { const o = OBJS[+c.dataset.o]; if (!o.access) return noAccess(o); HOMEV = { v: 'obj', o: o.id }; renderHome(); });
     $('hList').querySelectorAll('[data-e]').forEach(b => b.onclick = e => { e.stopPropagation(); objImageForm(OBJS[+b.dataset.e]); });
     return;
@@ -270,12 +270,12 @@ function renderHome() {
   if (o) { list = list.filter(p => p.object_id === o.id); $('hCrumb').innerHTML = '<a href="#" id="hBack">Objektid</a> › ' + esc(o.name); $('hTitle').textContent = o.name; $('hSub').textContent = (o.sub ? o.sub + ' · ' : '') + objLabel(list.filter(p => p.status === 'active').length); }
   else { $('hCrumb').innerHTML = PROFILE.role === 'builder' ? 'Avaleht' : '<a href="#" id="hBack">Objektid</a> › Kõik projektid'; $('hTitle').textContent = PROFILE.role === 'builder' ? 'Projektid' : 'Kõik projektid'; $('hSub').textContent = objLabel(list.filter(p => p.status === 'active').length) + ', millele sul on ligipääs'; }
   if ($('hBack')) $('hBack').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: '' }; renderHome(); };
-  $('hPm').innerHTML = isPM() && (!o || o.manage) ? `${o ? '<button class="pmb" id="hAdd">+ Lisa projekt</button> ' : ''}<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : (isPM() ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : '');
+  $('hPm').innerHTML = (can('pset') || isPM()) && (!o || o.manage || (can('pset') && o.access)) ? `${o ? '<button class="pmb" id="hAdd">+ Lisa projekt</button> ' : ''}<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : (isPM() ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : '');
   if ($('hAdd')) $('hAdd').onclick = () => projectForm(null, o.id);
   if ($('hArch')) $('hArch').onchange = e => { LS.set('showArch', e.target.checked); renderHome(); };
   $('hList').className = 'plist';
   if (PROFILE.role === 'builder') { $('hList').innerHTML = list.map(p => `<div class="pcard"><h3>${esc(p.name)}</h3><div class="r">${esc(p.address || '')}</div><div class="warn" style="margin-top:8px">Ehitaja vaade (aktiivse frondi märkimine) tuleb järgmises uuenduses.</div></div>`).join('') || '<div class="sub">Sind pole veel ühegi projektiga seotud.</div>'; return; }
-  $('hList').innerHTML = list.map(projCard).join('') || `<div class="sub">${o ? 'Selle objekti all pole veel projekte.' + (isPM() && o.manage ? ' Vajuta „+ Lisa projekt“.' : '') : 'Sind pole veel ühegi projektiga seotud. Küsi projektijuhilt.'}</div>`;
+  $('hList').innerHTML = list.map(projCard).join('') || `<div class="sub">${o ? 'Selle objekti all pole veel projekte.' + (can('pset') && o.access ? ' Vajuta „+ Lisa projekt“.' : '') : 'Sind pole veel ühegi projektiga seotud. Küsi projektijuhilt.'}</div>`;
   $('hList').querySelectorAll('.pcard[data-p]').forEach(c => c.onclick = () => startProject(c.dataset.p));
 }
 function noAccess(o) {
@@ -322,6 +322,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'hist') historyForm('');
   else if (v === 'sched') openSched(HOMEV.v === 'obj' ? HOMEV.o : '');
   else if (v === 'roles') rolesForm();
+  else if (v === 'dev') openDev();
   else if (v === 'viewas') viewAsForm();
   else if (v === 'theme') toggleDark();
   else if (v === 'design') designForm();
@@ -352,14 +353,15 @@ async function startProject(pid) {
   byId = Object.fromEntries(P.doors.map(d => [d.id, d]));
   screen('app'); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = shortFloor(f.n); b.title = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
-  $('bFrontSet').style.display = isPM() ? '' : 'none';
-  $('pmMenu').innerHTML = isPM() ? '<button id="mAct">🧾 Akt (kuuakt)</button><button id="mInv">✉ Kutsu kasutaja</button><button id="mUsers">👥 Kasutajad</button><button id="mPset">⚙ Projekti seaded</button><button id="mWh">🏬 Laod</button><div class="msep"></div>' : '';
-  if (isPM()) { $('mAct').onclick = () => { closeMenu(); actForm(); }; $('mInv').onclick = () => { closeMenu(); inviteForm(PID); }; $('mUsers').onclick = () => { closeMenu(); usersForm(); }; $('mPset').onclick = () => { closeMenu(); projectForm(PROJ); }; $('mWh').onclick = () => { closeMenu(); warehousesForm(); }; }
+  $('bFrontSet').style.display = can('front_set') ? '' : 'none'; MOVE_MODE = false; document.body.classList.remove('movemode');
+  { const mi = [can('act') && ['mAct', '🧾 Akt (kuuakt)', () => actForm()], can('members') && ['mInv', '✉ Kutsu kasutaja', () => inviteForm(PID)], can('members') && ['mUsers', '👥 Kasutajad', () => usersForm()], can('pset') && ['mPset', '⚙ Projekti seaded', () => projectForm(PROJ)], can('wh') && ['mWh', '🏬 Laod', () => warehousesForm()], can('door_move') && ['mMove', '✥ Liiguta uksemärgiseid', () => toggleMove()]].filter(Boolean);
+    $('pmMenu').innerHTML = mi.length ? mi.map(m => `<button id="${m[0]}">${m[1]}</button>`).join('') + '<div class="msep"></div>' : '';
+    mi.forEach(m => $(m[0]).onclick = () => { closeMenu(); m[2](); }); }
   setSide(false);
   const miss = [!PROJ.ladu && 'Directo objektiladu', !PROJ.offer_no && 'Directo pakkumise nr', !PROJ.object_id && 'objekt'].filter(Boolean);
-  $('missBar').style.display = isPM() && miss.length ? '' : 'none';
-  if (isPM() && miss.length) { $('missBar').innerHTML = `⚠ Projektil on puudu: <b>${miss.join(', ')}</b> – täida seadetes. <button id="missGo">⚙ Projekti seaded</button>`; $('missGo').onclick = () => projectForm(PROJ); }
-  syncDoorComps();
+  $('missBar').style.display = can('pset') && miss.length ? '' : 'none';
+  if (can('pset') && miss.length) { $('missBar').innerHTML = `⚠ Projektil on puudu: <b>${miss.join(', ')}</b> – täida seadetes. <button id="missGo">⚙ Projekti seaded</button>`; $('missGo').onclick = () => projectForm(PROJ); }
+  syncDoorComps(); loadPos();
   buildPnav();
   buildHouses();
   render.done = 0; cur = (P.floors.find(f => floorVisible(f.k)) || P.floors[0]).k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
@@ -369,7 +371,8 @@ const icon = n => `<svg class="ico" viewBox="0 0 24 24">${(CFG.ICONS || {})[n] |
 const PROJECT_ACTIONS = {
   plan: () => { setSide(false); closeCard(); },
   list: () => setSide(!$('side').classList.contains('open')),
-  front: () => { if (isPM()) toggleFrontMode(); else { F.has('front') ? F.delete('front') : F.add('front'); applyF(); } },
+  move: () => toggleMove(),
+  front: () => { if (can('front_set')) toggleFrontMode(); else { F.has('front') ? F.delete('front') : F.add('front'); applyF(); } },
   cal: () => $('bCal').click(), tab: () => $('bTab').click(), pick: () => $('bPick').click(),
   hist: () => historyForm(PID), act: () => actForm(), inv: () => inviteForm(PID), wh: () => warehousesForm(), pset: () => projectForm(PROJ),
   sched: async () => { const oid = (PROJ && PROJ.object_id) || ''; if ($('dlg').classList.contains('open')) closeCard(); clearInterval(syncTimer); P = null; FRONT_MODE = false; await showHome(false); openSched(oid); },
@@ -394,15 +397,16 @@ function recDiff(o, n, comps) {
 function auditText(a, doorNr) {
   if (a.tbl === 'door_state') return `<b>Uks ${esc(doorNr(a.row_key))}</b> · ` + esc(recDiff(a.old && a.old.rec, a.new && a.new.rec).join('; '));
   if (a.tbl === 'projects') { if (!a.old) return '<b>Projekt loodud</b>'; const ch = Object.keys(a.new || {}).filter(k => JSON.stringify((a.old || {})[k]) !== JSON.stringify((a.new || {})[k])); return '<b>Projekti seaded</b> · ' + esc(ch.map(k => `${k}: ${(a.old || {})[k] ?? '–'} → ${(a.new || {})[k] ?? '–'}`).join('; ')); }
+  if (a.tbl === 'door_pos') return `<b>Uks ${esc(doorNr(a.row_key))}</b> · ` + (a.new ? 'märgis liigutatud' : 'märgis tagasi algsesse kohta');
   if (a.tbl === 'project_members') return '<b>Liikmed</b> · ' + (a.action === 'insert' ? 'lisatud' : 'eemaldatud') + ' kasutaja';
   return esc(a.tbl);
 }
 async function historyForm(pid) {
   const C = modal(`<h2>🕓 Muudatuste ajalugu</h2><div class="sub">${pid ? 'Projekt: <b>' + esc((PROJECTS.find(p => p.id === pid) || {}).name || pid) + '</b>' : 'Kõik projektid'} · viimased 300 muudatust</div>
     <div class="hfil"><select id="hfP"><option value="">Kõik projektid</option>${PROJECTS.map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-    <select id="hfU"><option value="">Kõik kasutajad</option></select><select id="hfT"><option value="">Kõik muudatused</option><option value="door_state">Uksed</option><option value="projects">Projekti seaded</option><option value="project_members">Liikmed</option></select>
+    <select id="hfU"><option value="">Kõik kasutajad</option></select><select id="hfT"><option value="">Kõik muudatused</option><option value="door_state">Uksed</option><option value="door_pos">Uksemärgised</option><option value="projects">Projekti seaded</option><option value="project_members">Liikmed</option></select>
     <input type="date" id="hfD" title="Alates"></div><div id="hList2" class="hlist">Laadin…</div><div class="act"><button data-close>Sulge</button></div>`);
-  let rows = [], acted = new Set();
+  let rows = [], acted = new Set(); const hasActed = can('hist_acted');
   const load = async () => {
     const p = $('hfP').value, t = $('hfT').value, d = $('hfD').value;
     let q = 'audit_log?select=*&order=at.desc&limit=300' + (p ? '&project_id=eq.' + encodeURIComponent(p) : '') + (t ? '&tbl=eq.' + t : '') + (d ? '&at=gte.' + d : '');
@@ -414,7 +418,7 @@ async function historyForm(pid) {
   const doorNr = id => (P && PID === $('hfP').value && byId[id]) ? byId[id].nr : id;
   const draw = () => {
     const u = $('hfU').value, rs = rows.filter(r => !u || r.user_name === u);
-    $('hList2').innerHTML = rs.map((a, i) => { const ac = a.tbl === 'door_state' && acted.has(a.row_key), can = PROFILE.role === 'admin' || !ac;
+    $('hList2').innerHTML = rs.map((a, i) => { const ac = a.tbl === 'door_state' && acted.has(a.row_key), can = PROFILE.role === 'admin' || hasActed || !ac;
       return `<div class="hrow"><div class="hmeta">${esc(new Date(a.at).toLocaleString('et-EE'))} · <b>${esc(a.user_name || '–')}</b>${!$('hfP').value ? ' · ' + esc((PROJECTS.find(p => p.id === a.project_id) || {}).name || a.project_id || '') : ''}</div><div class="htx">${auditText(a, doorNr)}${ac ? ' <span class="hac">⚠ akteeritud</span>' : ''}</div>${a.restored_at ? `<div class="hres">↩ taastatud ${esc(new Date(a.restored_at).toLocaleString('et-EE'))} · ${esc(a.restored_by || '')}</div>` : (a.tbl === 'projects' && !a.old ? '' : `<button class="hbtn" data-r="${a.id}"${can ? '' : ' disabled title="Akteeritud ust taastab ainult administraator"'}>Taasta eelmine seis</button>`)}</div>`; }).join('') || '<div class="sub">Muudatusi pole.</div>';
     $('hList2').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
       const a = rows.find(r => r.id === +b.dataset.r);
@@ -428,7 +432,8 @@ async function historyForm(pid) {
   ['hfP', 'hfT', 'hfD'].forEach(i => C.querySelector('#' + i).onchange = load); C.querySelector('#hfU').onchange = draw;
   load();
 }
-const menuItems = () => (CFG.MENU || []).filter(m => (!m.roles || m.roles.includes(PROFILE.role)) && (!m.perm || can(m.perm)));
+const menuItems = () => (CFG.MENU || []).filter(m => (!m.roles || m.roles.includes(PROFILE.role)) && (!m.perm || [].concat(m.perm).some(can)));
+function openDev() { if (PROFILE.role !== 'admin') return; screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('dev'); if (window.Arendus) window.Arendus.open($('sched')); else $('sched').innerHTML = '<div class="warn">Arenduse moodul ei laadinud.</div>'; }
 function openSched(oid) { screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('sched'); if (oid) HOMEV = { v: 'obj', o: oid }; if (window.Graafik) window.Graafik.open($('sched'), oid || ''); else $('sched').innerHTML = '<div class="warn">Graafiku moodul ei laadinud.</div>'; }
 function navCount(k) { if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
 function buildPnav() {
@@ -436,13 +441,13 @@ function buildPnav() {
   $('pCrumb').innerHTML = `<a href="#" data-cr="obj">Objektid</a>${o ? ` › <a href="#" data-cr="o">${esc(o.name)}</a>` : ''} › ${esc(PROJ.name || '')}`;
   $('pCrumb').querySelectorAll('[data-cr]').forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.cr === 'obj') HOMEV = { v: 'obj', o: '' }; else HOMEV = { v: 'obj', o: o.id }; goHome(); });
   const its = menuItems(); let h = `<img src="logo-pastakas-light.svg" alt="Pastakas" class="navlogo" data-a="home"><a href="#" class="nback" data-a="home">${icon('back')}<span>Objektid${o ? ' · ' + esc(o.name) : ''}</span></a>`;
-  its.forEach((m, i) => { if (m.sec) { if (its.slice(i + 1).some(x => !x.sec)) h += `<div class="nlab">${esc(m.sec)}</div>`; return; } h += `<a href="#" data-a="${esc(m.act)}" data-id="${esc(m.id)}"${m.id === 'plan' ? ' class="on"' : ''}>${icon(m.icon)}<span>${esc(m.id === 'front' && isPM() ? 'Määra aktiivne front' : m.label)}</span>${m.count ? `<i class="cnt" data-cnt="${esc(m.count)}"></i>` : ''}</a>`; });
+  its.forEach((m, i) => { if (m.sec) { if (its.slice(i + 1).some(x => !x.sec)) h += `<div class="nlab">${esc(m.sec)}</div>`; return; } h += `<a href="#" data-a="${esc(m.act)}" data-id="${esc(m.id)}"${m.id === 'plan' ? ' class="on"' : ''}>${icon(m.icon)}<span>${esc(m.id === 'front' && can('front_set') ? 'Määra aktiivne front' : m.label)}</span>${m.count ? `<i class="cnt" data-cnt="${esc(m.count)}"></i>` : ''}</a>`; });
   h += `<div class="nsp"></div><a href="#" data-a="theme">${icon('moon')}<span class="thl">${THEME.dark ? 'Hele' : 'Tume'}</span></a><a href="#" data-a="design">${icon('gear')}<span>Kujundus</span></a><div class="nuser"><b>${esc(PROFILE.name)}</b><span>${esc(ROLE_N[PROFILE.role] || '')}</span></div><a href="#" data-a="out">${icon('out')}<span>Logi välja</span></a>`;
   $('pnav').innerHTML = h;
   $('pnav').querySelectorAll('[data-a]').forEach(a => a.onclick = e => { e.preventDefault(); const f = PROJECT_ACTIONS[a.dataset.a]; if (f) f(); if (a.dataset.a === 'theme') a.querySelector('.thl').textContent = THEME.dark ? 'Hele' : 'Tume'; });
   if (document.body.classList.contains('nd')) {
     const mm = its.filter(m => !m.sec && !['plan', 'list', 'cal', 'tab'].includes(m.id));
-    $('pmMenu').innerHTML = mm.map(m => `<button data-a="${esc(m.act)}">${icon(m.icon)} ${esc(m.id === 'front' && isPM() ? 'Määra aktiivne front' : m.label)}</button>`).join('') + (mm.length ? '<div class="msep"></div>' : '');
+    $('pmMenu').innerHTML = mm.map(m => `<button data-a="${esc(m.act)}">${icon(m.icon)} ${esc(m.id === 'front' && can('front_set') ? 'Määra aktiivne front' : m.label)}</button>`).join('') + (mm.length ? '<div class="msep"></div>' : '');
     $('pmMenu').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeMenu(); PROJECT_ACTIONS[b.dataset.a](); });
   }
   $('ptab').innerHTML = [['plan', 'map', 'Plaan'], ['list', 'list', 'Uksed'], ['filters', 'filter', 'Filtrid'], ['cal', 'cal', 'Kalender'], ['more', 'more', 'Rohkem']].map(([a, i, l]) => `<a href="#" data-a="${a}"${a === 'filters' ? ' id="tFilt"' : ''}${a === 'plan' ? ' class="on"' : ''}>${icon(i)}<span>${l}</span></a>`).join('');
@@ -503,6 +508,7 @@ async function uploadPhotos(rec) {
 }
 async function sync() {
   if (syncing || !P) return; syncing = true;
+  if (Date.now() - (sync.pt || 0) > 30000) { sync.pt = Date.now(); loadPos(); }
   try {
     for (const id of Object.keys(PEND)) {
       const sent = PEND[id]; const rec = await uploadPhotos(JSON.parse(JSON.stringify(sent)));
@@ -523,6 +529,7 @@ window.addEventListener('online', sync);
 const rec = id => ST[id] || (ST[id] = { inst: {}, instTs: {}, act: {}, actTs: {}, who: '', prob: '', note: '', photos: [], deletedPhotos: [], ts: 0 });
 function touch(id) {
   if (VIEW_AS) { stat(); render(); toast('Eelvaade – seda ei salvestata'); return; }
+  if (!can('door_save')) { toast('Sul pole õigust uksi märkida'); return; }
   const r = rec(id); r.ts = Date.now(); if (!r.who && me()) r.who = me();
   PEND[id] = JSON.parse(JSON.stringify(r)); persist(); stat(); clearTimeout(touch.t); touch.t = setTimeout(sync, 800);
 }
@@ -550,7 +557,12 @@ function toneOf(d) {
 }
 const FX = { state: d => state(d), isFront, diff: d => diff(d), mine: isMine, tone: toneOf };
 const fdefs = () => (CFG.FILTERS || []).filter(f => f.id);
-function hayOf(d) { const r = ST[d.id] || {}; return norm([d.tag, d.rooms, ...d.comps.map(c => c[1] + ' ' + (c[2] || '')), ...Object.values(r.act || {})].join(' ')); }
+// ruuminimed (plaani PDF-ist) ja üürnikud projekti failis project.json: P.rooms {kood: {n, a}}, P.tenants {rendipind: nimi}
+const roomName = c => { if (!c || !P || !P.rooms || !window.Ruumid) return ''; const r = P.rooms[window.Ruumid.key(c)]; return r ? r.n + (r.a ? ' ' + String(r.a).replace('.', ',') + ' m²' : '') : ''; };
+function roomsTxt(d) { if (!window.Ruumid || !P || !P.rooms) return 'Ruumid ' + esc(d.rooms); const cs = window.Ruumid.roomCodes(d.rooms); return cs.map(c => c ? `<b>${esc(c)}</b> ${esc(roomName(c) || '')}`.trim() : 'õues / koridor').join(' ↔ '); }
+const tenantOf = d => (P && P.tenants && d.rp != null && P.tenants[String(d.rp)]) || '';
+const rpTxt = d => d.rp ? ' · ' + (String(d.rp).toLowerCase() === 'üld' ? 'üldpind' : 'rendipind ' + esc(d.rp)) + (tenantOf(d) ? ' <b>' + esc(tenantOf(d)) + '</b>' : '') : '';
+function hayOf(d) { const r = ST[d.id] || {}; return norm([d.tag, d.rooms, ...(window.Ruumid ? window.Ruumid.roomCodes(d.rooms).map(roomName) : []), tenantOf(d), ...d.comps.map(c => c[1] + ' ' + (c[2] || '')), ...Object.values(r.act || {})].join(' ')); }
 function matches(d) {
   const q = qv(); if (q && !hayOf(d).includes(q)) return false;
   if (!F.size) return true;
@@ -594,7 +606,7 @@ pb.addEventListener('touchend', () => { pinch = null; });
 // hiirega lohistamine (pan): rulliku vajutus või vasak nupp plaani tühjal kohal
 let pan = null;
 pb.addEventListener('mousedown', e => {
-  const mid = e.button === 1, left = e.button === 0 && !e.target.closest('.mk,.zoom,button,a,input');
+  const mid = e.button === 1, left = e.button === 0 && !e.target.closest('.mk,.zoom,button,a,input') && !(MOVE_MODE && e.target.closest('.anc'));
   if (!mid && !left) return;
   if (mid) e.preventDefault();
   pan = { x: e.clientX, y: e.clientY, sl: pb.scrollLeft, st: pb.scrollTop, moved: false, mid };
@@ -666,9 +678,10 @@ function layout() {
     const rings = []; if (d.pass === 1) rings.push('#FFE600'); if (d.pass === 2) rings.push('#FF6D00'); if (isFront(d)) rings.push('#1565c0');
     const sh = rings.map((c, i) => `0 0 0 ${4 * (i + 1)}px ${c}`).join(',');
     const dim = af && !matches(d);
-    hm += `<div class="anc${dim ? ' dim' : ''}" style="left:${p.ax}px;top:${p.ay}px"></div><div class="mk s${s}${diff(d) ? ' diff' : ''}${d.how === 'approx' ? ' approx' : ''}${selId === d.id ? ' sel' : ''}${dim ? ' dim' : ''}" data-id="${esc(d.id)}" title="${esc(d.tag + ' · ' + d.rooms)}" style="left:${p.x}px;top:${p.y}px;height:${h}px;min-width:${h}px;font-size:${fs}px${sh ? ';box-shadow:' + sh : ''}">${esc(d.nr)}${toneOf(d) ? `<span class="tn tn-${toneOf(d)}"></span>` : ''}</div>`;
+    hm += `<div class="anc${dim ? ' dim' : ''}${d.x0 != null ? ' moved' : ''}" data-id="${esc(d.id)}" style="left:${p.ax}px;top:${p.ay}px"></div><div class="mk s${s}${diff(d) ? ' diff' : ''}${d.how === 'approx' ? ' approx' : ''}${selId === d.id ? ' sel' : ''}${dim ? ' dim' : ''}" data-id="${esc(d.id)}" title="${esc(d.tag + ' · ' + d.rooms)}" style="left:${p.x}px;top:${p.y}px;height:${h}px;min-width:${h}px;font-size:${fs}px${sh ? ';box-shadow:' + sh : ''}">${esc(d.nr)}${toneOf(d) ? `<span class="tn tn-${toneOf(d)}"></span>` : ''}</div>`;
   });
   svg.innerHTML = sv; mks.innerHTML = hm;
+  if (MOVE_MODE) { mks.querySelectorAll('.mk,.anc').forEach(m => { m.onpointerdown = startDrag; }); return; }
   mks.querySelectorAll('.mk').forEach(m => { if (FRONT_MODE) { m.classList.toggle('fsel', FSEL.has(m.dataset.id)); m.onclick = () => { const i = m.dataset.id; FSEL.has(i) ? FSEL.delete(i) : FSEL.add(i); m.classList.toggle('fsel', FSEL.has(i)); frontBar(); }; } else holdify(m, m.dataset.id, () => openCard(m.dataset.id)); });
 }
 
@@ -737,9 +750,9 @@ function openCard(id) {
   if (ND) {
     const tn = (CFG.TONES || []).find(t => t.id === toneOf(d)), ni = d.comps.filter(([k]) => (r.inst || {})[k]).length;
     h = `<div class="dhd"><div class="dh1"><b>${esc(d.tag)} · nr ${esc(d.nr)}</b><span class="stp s${st}">${esc(SC.label || '')}</span><button class="xcl" id="xcl" title="Sulge">${ic('close')}</button></div>
-      <div class="sub">Ruumid ${esc(d.rooms)}${d.kor ? ' · ' + esc(d.kor) : ''}${d.house ? ' · ' + esc(d.house) : ''}${d.rp ? ' · rendipind ' + esc(d.rp) : ''}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>
+      <div class="sub">${roomsTxt(d)}${d.kor ? ' · ' + esc(d.kor) : ''}${d.house ? ' · ' + esc(d.house) : ''}${rpTxt(d)}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>
       <div class="dtags">${tn ? `<span class="dtag"><span class="d tn-${tn.id}"></span>${esc(tn.label)}</span>` : ''}${isFront(d) ? '<span class="dtag fr">● Aktiivne front</span>' : ''}${d.pass ? `<span class="dtag">Läbipääs ${d.pass}p</span>` : ''}${d.comps.length ? `<span class="dtag">${ni} / ${d.comps.length} toodet</span>` : ''}</div></div><div class="dbd">`;
-  } else h = `<button class="xcl" id="xcl">✕</button><h2>${esc(d.tag)} · nr ${esc(d.nr)}${isFront(d) ? ' <span class="frtag">aktiivne front</span>' : ''}</h2><div class="sub">Ruumid ${esc(d.rooms)} · ${esc(d.kor)}${d.rp ? ' · rendipind ' + esc(d.rp) : ''}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>`;
+  } else h = `<button class="xcl" id="xcl">✕</button><h2>${esc(d.tag)} · nr ${esc(d.nr)}${isFront(d) ? ' <span class="frtag">aktiivne front</span>' : ''}</h2><div class="sub">${roomsTxt(d)} · ${esc(d.kor)}${rpTxt(d)}${d.f == null ? ' · <b>plaanil märkimata</b>' : ''}${d.how === 'approx' ? ' · <b>asukoht ligikaudne</b>' : ''}</div>`;
   if (locked) h += `<div class="lockb">🔒 Uks on valmis – muutmiseks <button id="unl">sisesta PIN</button></div>`;
   if (d.comps.length && ND) {
     h += `<div class="dsec">Tooted<span class="sp"></span>${locked ? '' : '<button class="lnkb" id="allBtn">Märgi kõik paigaldatuks</button>'}</div>`;
@@ -759,6 +772,10 @@ function openCard(id) {
   h += chkH + `<div class="act"><button id="cls" class="okb">Kinnita</button></div>`; }
   $('card').innerHTML = h; $('card').classList.toggle('dcard', ND); $('dlg').classList.add('open'); $('dlg').classList.toggle('side', ND); document.body.classList.toggle('cardopen', ND);
   const C = $('card');
+  if (!can('door_actual')) C.querySelectorAll('[data-ed]').forEach(b => b.remove());
+  if (!can('photo_add')) C.querySelectorAll('.phb label').forEach(l => l.remove());
+  if (d.x0 != null && can('door_move')) { const t = C.querySelector('.dft,.act'); if (t) { t.insertAdjacentHTML('afterbegin', '<button id="rpos" title="Märgis on plaanil liigutatud">↺ Algne asukoht</button>'); C.querySelector('#rpos').onclick = () => { closeCard(); resetPos(id); }; } }
+  if (!can('door_save') || VIEW_AS) { C.querySelectorAll('input,textarea,select').forEach(x => x.disabled = true); C.insertAdjacentHTML('afterbegin', `<div class="rob">${VIEW_AS ? 'Eelvaade – muudatusi ei salvestata' : 'Sul on ainult vaatamise õigus'}</div>`); }
   C.querySelectorAll('[data-cp]').forEach(b => b.onclick = e => { e.preventDefault(); const v = b.dataset.cp; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Kopeeritud: ' + v)).catch(() => toast(v)); });
   C.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.preventDefault(); const p = b.closest('.prod'); p.classList.toggle('open'); const i = p.querySelector('.real'); if (p.classList.contains('open')) i.focus(); });
   const c2 = C.querySelector('#cls2'); if (c2) c2.onclick = () => closeCard();
@@ -770,14 +787,14 @@ function openCard(id) {
   C.querySelector('#fProb').onchange = e => { const rr = rec(id); rr.prob = e.target.value; rr.probDate = today(); rr.probWho = me(); touch(id); };
   C.querySelector('#fNote').onchange = e => { const rr = rec(id); rr.note = e.target.value; rr.noteDate = today(); rr.noteWho = me(); touch(id); };
   const addPh = async e => { const rr = rec(id); rr.photos = rr.photos || []; rr.photoDates = rr.photoDates || {}; for (const f of e.target.files) { try { rr.photos.push(await shrink(f)); rr.photoDate = today(); rr.photoWho = me(); } catch (er) { } } e.target.value = ''; touch(id); phs(); };
-  C.querySelector('#fCam').onchange = addPh; C.querySelector('#fPh').onchange = addPh;
+  C.querySelectorAll('#fCam,#fPh').forEach(x => x.onchange = addPh);
   const close = () => { delete unlocked[id]; closeCard(); };
   C.querySelector('#xcl').onclick = close;
   C.querySelector('#cls').onclick = () => { const b = C.querySelector('#cls'); b.classList.add('saved'); b.textContent = 'Salvestatud ✓'; setTimeout(close, 450); };
   async function phs() {
     const rr = ST[id], el = C.querySelector('#phs'), lk = state(d) === 2 && !unlocked[id];
     await Promise.all((rr && rr.photos || []).map(loadPhoto));
-    el.innerHTML = (rr && rr.photos || []).map((p, i) => `<div><a href="${esc(photoSrc(p))}" target="_blank"><img src="${esc(photoSrc(p))}"></a>${lk ? '' : `<b data-i="${i}">×</b>`}</div>`).join('');
+    el.innerHTML = (rr && rr.photos || []).map((p, i) => `<div><a href="${esc(photoSrc(p))}" target="_blank"><img src="${esc(photoSrc(p))}"></a>${lk || !can('photo_del') ? '' : `<b data-i="${i}">×</b>`}</div>`).join('');
     el.querySelectorAll('b').forEach(b => b.onclick = () => { if (!confirm('Kustuta pilt?')) return; const rr = ST[id]; const [x] = rr.photos.splice(+b.dataset.i, 1); if (!x.startsWith('data:')) (rr.deletedPhotos = rr.deletedPhotos || []).push(x); touch(id); phs(); });
   }
   phs(); layout(); list();
@@ -876,6 +893,53 @@ function showDay(iso, who = '') {
 
 // ---------- projektijuhi tööriistad ----------
 let FRONT_MODE = false; const FSEL = new Set();
+// ---------- uksemärgise liigutamine (õigus door_move; asukoht tabelis door_pos, algne jääb d.x0/d.y0) ----------
+let MOVE_MODE = false, DRAG = null;
+function toggleMove() { if (!can('door_move') || !P) return; if (FRONT_MODE) toggleFrontMode(); MOVE_MODE = !MOVE_MODE; document.body.classList.toggle('movemode', MOVE_MODE); if ($('dlg').classList.contains('open')) closeCard(); moveBar(); layout(); }
+function moveBar() {
+  const b = $('frontBar'); if (!MOVE_MODE) { if (!FRONT_MODE) b.style.display = 'none'; return; }
+  b.style.display = 'flex';
+  b.innerHTML = `✥ <span>Märgiste liigutamine: lohista ukse punkti või numbrit õigesse kohta. Salvestub kohe, algne asukoht jääb alles.</span><span style="flex:1"></span><button class="pmb" id="mvDone">Valmis</button>`;
+  $('mvDone').onclick = toggleMove;
+}
+async function loadPos() {
+  if (!P) return; let rows; try { rows = await rest('door_pos?select=door_id,x,y&project_id=eq.' + encodeURIComponent(PID)) || []; } catch (e) { return; }
+  if (DRAG) return; const m = Object.fromEntries(rows.map(r => [r.door_id, r])); let ch = false;
+  P.doors.forEach(d => { const r = m[d.id];
+    if (r) { if (d.x0 == null) { d.x0 = d.x; d.y0 = d.y; } if (d.x !== +r.x || d.y !== +r.y) { d.x = +r.x; d.y = +r.y; ch = true; } }
+    else if (d.x0 != null) { d.x = d.x0; d.y = d.y0; delete d.x0; delete d.y0; ch = true; } });
+  if (ch) layout();
+}
+function startDrag(e) {
+  if (!MOVE_MODE) return; e.preventDefault(); e.stopPropagation();
+  const el = e.currentTarget, id = el.dataset.id; if (!byId[id]) return;
+  const sel = c => mks.querySelector(`${c}[data-id="${CSS.escape(id)}"]`);
+  DRAG = { id, sx: e.clientX, sy: e.clientY, moved: false, anc: sel('.anc'), mk: sel('.mk') };
+  try { el.setPointerCapture(e.pointerId); } catch (er) { }
+  el.onpointermove = moveDrag; el.onpointerup = el.onpointercancel = endDrag;
+}
+function moveDrag(e) {
+  const g = DRAG; if (!g) return;
+  if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 4) return; g.moved = true;
+  const r = img.getBoundingClientRect(), x = Math.max(0, Math.min(r.width, e.clientX - r.left)), y = Math.max(0, Math.min(r.height, e.clientY - r.top));
+  g.x = x / r.width * 100; g.y = y / r.height * 100;
+  const sx = img.clientWidth / r.width, px = x * sx, py = y * sx;
+  if (g.anc) { g.anc.style.left = px + 'px'; g.anc.style.top = py + 'px'; g.anc.classList.add('drag'); }
+  if (g.mk) { g.mk.style.left = px + 'px'; g.mk.style.top = (py - (g.mk.offsetHeight || 24) - 6) + 'px'; }
+  svg.innerHTML = '';
+}
+async function endDrag(e) {
+  const el = e.currentTarget; el.onpointermove = el.onpointerup = el.onpointercancel = null;
+  const g = DRAG; DRAG = null; if (!g || !g.moved) { layout(); return; }
+  const d = byId[g.id]; if (d.x0 == null) { d.x0 = d.x; d.y0 = d.y; }
+  d.x = Math.round(g.x * 1000) / 1000; d.y = Math.round(g.y * 1000) / 1000; layout();
+  try { await rest('door_pos?on_conflict=project_id,door_id', { method: 'POST', prefer: 'resolution=merge-duplicates', body: JSON.stringify({ project_id: PID, door_id: d.id, x: d.x, y: d.y, updated_by: me(), updated_at: new Date().toISOString() }) }); toast('Uks ' + d.nr + ': asukoht salvestatud'); }
+  catch (er) { toast('Ei salvestunud: ' + er.message); loadPos(); }
+}
+async function resetPos(id) {
+  const d = byId[id]; if (!d || d.x0 == null) return; if (!confirm('Tõsta uks ' + d.nr + ' tagasi plaani algsesse kohta?')) return;
+  try { await rest('door_pos?project_id=eq.' + encodeURIComponent(PID) + '&door_id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); d.x = d.x0; d.y = d.y0; delete d.x0; delete d.y0; layout(); toast('Algne asukoht taastatud'); } catch (er) { toast('Viga: ' + er.message); }
+}
 const KM = 0.24;
 const eur = v => (Math.round((+v || 0) * 100) / 100).toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isCode = v => { const t = String(v || '').trim(); return !!t && !/\s/.test(t) && /\d/.test(t) && t.length <= 30; };
@@ -894,7 +958,7 @@ function printDoc(title, body) {
 }
 
 // --- aktiivse frondi määramine (projektijuht) ---
-function toggleFrontMode() { FRONT_MODE = !FRONT_MODE; $('bFrontSet').classList.toggle('on', FRONT_MODE); FSEL.clear(); if (FRONT_MODE) P.doors.filter(isFront).forEach(d => FSEL.add(d.id)); frontBar(); layout(); }
+function toggleFrontMode() { if (MOVE_MODE) { MOVE_MODE = false; document.body.classList.remove('movemode'); } FRONT_MODE = !FRONT_MODE; $('bFrontSet').classList.toggle('on', FRONT_MODE); FSEL.clear(); if (FRONT_MODE) P.doors.filter(isFront).forEach(d => FSEL.add(d.id)); frontBar(); layout(); }
 function frontBar() {
   const b = $('frontBar'); if (!FRONT_MODE) { b.style.display = 'none'; return; }
   b.style.display = 'flex';
@@ -925,7 +989,7 @@ $('bPick').onclick = async () => {
   let old = []; try { old = await rest('picklists?select=*&project_id=eq.' + encodeURIComponent(PID) + '&order=created_at.desc&limit=20') || []; } catch (e) { }
   const { items, other } = pickLines(front.map(d => d.id));
   const C = modal(`<h2>📦 Komplekteerimine</h2><div class="sub">${esc(PROJ.name)} · objektiladu <b>${esc(PROJ.ladu || '–')}</b> · aktiivse frondi uksi, mis pole valmis: <b>${front.length}</b>${HOUSES.size ? ' · majad: <b>' + esc([...HOUSES].join(', ')) + '</b>' : ''}</div>
-    ${isPM() ? (items.length ? `<div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div>${other.length ? `<div class="sub">Ilma koodita read: ${other.map(o => esc('pos ' + o.nr + ' ' + o.k + ': ' + o.v)).join('; ')}</div>` : ''}<div class="act" style="justify-content:flex-start"><button class="pmb" id="plSave">Salvesta nimekiri paigaldajale / laole</button></div>` : '<div class="warn">Aktiivses frondis pole paigaldamata tooteid. Määra front nupuga „🔵 Määra front“.</div>') : ''}
+    ${can('pick') || can('pick_send') ? (items.length ? `<div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed (pos)</th></tr>${items.map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="n">${i.qty}</td><td>${esc(i.doors.join(', '))}</td></tr>`).join('')}</table></div>${other.length ? `<div class="sub">Ilma koodita read: ${other.map(o => esc('pos ' + o.nr + ' ' + o.k + ': ' + o.v)).join('; ')}</div>` : ''}<div class="act" style="justify-content:flex-start"><button class="pmb" id="plSave">Salvesta nimekiri paigaldajale / laole</button></div>` : '<div class="warn">Aktiivses frondis pole paigaldamata tooteid. Määra front nupuga „🔵 Määra front“.</div>') : ''}
     <h3>Salvestatud nimekirjad</h3>${old.length ? old.map((o, i) => `<div class="row" data-i="${i}"><span class="t">${esc(new Date(o.created_at).toLocaleString('et-EE'))}</span> <span class="r">objektiladu ${esc(o.ladu || '–')} · ${o.doors.length} ust · ${(o.lines.items || []).length} koodi · ${esc(o.created_by_name || '')}</span> ${pickBadge(o)}</div>`).join('') : '<div class="sub">Nimekirju pole veel.</div>'}
     <div class="act"><button data-close>Sulge</button></div>`);
   const sv = C.querySelector('#plSave'); if (sv) sv.onclick = async () => { try { await rest('picklists', { method: 'POST', body: JSON.stringify({ project_id: PID, ladu: PROJ.ladu || null, warehouse_id: PROJ.warehouse_id || null, doors: front.map(d => d.id), lines: { items, other }, created_by_name: me() }) }); toast('Komplekteerimise nimekiri salvestatud'); const nl = await rest('picklists?select=*&project_id=eq.' + encodeURIComponent(PID) + '&order=created_at.desc&limit=1'); if (nl && nl[0]) showPick(nl[0]); else $('bPick').onclick(); } catch (e) { toast('Ei saanud salvestada: ' + e.message); } };
@@ -976,13 +1040,13 @@ function pickBadge(o) { return o.done_at ? `<span class="frtag" style="backgroun
 const pickUrl = o => location.origin + location.pathname + '?ladu=' + o.token;
 async function showPick(o) {
   const items = o.lines.items || [], dt = new Date(o.created_at).toLocaleString('et-EE');
-  let whs = []; if (isPM()) { try { whs = (await rest('warehouses?select=*&active=is.true&order=name')) || []; } catch (e) { } }
+  let whs = []; if (can('pick_send')) { try { whs = (await rest('warehouses?select=*&active=is.true&order=name')) || []; } catch (e) { } }
   const wid = o.warehouse_id || PROJ.warehouse_id, wh = whs.find(w => w.id === wid);
   const C = modal(`<h2>Komplekteerimise nimekiri</h2><div class="sub">${esc(PROJ.name)} · ${esc(dt)} · koostas ${esc(o.created_by_name || '')}</div>
     <div class="lockb" style="background:#f4f7fb;border-color:#cfd8e3;font-weight:400">Kaup võtta <b>objektilaost ${esc(o.ladu || '–')}</b>${wh ? ` · komplekteerib <b>${esc(wh.name)}</b>` : ''}<div style="margin-top:4px">${pickBadge(o)}${o.done_by ? ' <span class="r">' + esc(o.done_by) + '</span>' : ''}</div></div>
     <div class="tbl"><table><tr><th>Kood</th><th>Kogus</th><th>Uksed</th></tr>${items.map(i => `<tr><td><b>${esc(String(i.code).toUpperCase())}</b></td><td class="n">${i.qty}</td><td>${esc(itemTags(i).join(', '))}</td></tr>`).join('')}</table></div>
-    ${isPM() && !o.done_at ? `<div class="frm" style="margin-top:10px"><label>Saada lattu</label><select id="plWh"><option value="">– vali ladu –</option>${whs.map(w => `<option value="${w.id}"${w.id === wid ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select></div>${whs.length ? '' : '<div class="sub">Ladusid pole veel lisatud: Rohkem → 🏬 Laod.</div>'}` : ''}
-    <div class="act">${isPM() && !o.done_at ? `<button class="pmb" id="plSend">✉ Saada lattu komplekteerimisele</button>` : ''}${isPM() && !o.done_at ? '<button id="plDone">Märgi komplekteerituks</button>' : ''}<button id="plX">Excel</button><button id="plP">Prindi</button><button data-close>Sulge</button></div>`);
+    ${can('pick_send') && !o.done_at ? `<div class="frm" style="margin-top:10px"><label>Saada lattu</label><select id="plWh"><option value="">– vali ladu –</option>${whs.map(w => `<option value="${w.id}"${w.id === wid ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select></div>${whs.length ? '' : '<div class="sub">Ladusid pole veel lisatud: Rohkem → 🏬 Laod.</div>'}` : ''}
+    <div class="act">${can('pick_send') && !o.done_at ? `<button class="pmb" id="plSend">✉ Saada lattu komplekteerimisele</button>` : ''}${can('pick_send') && !o.done_at ? '<button id="plDone">Märgi komplekteerituks</button>' : ''}<button id="plX">Excel</button><button id="plP">Prindi</button><button data-close>Sulge</button></div>`);
   C.querySelector('#plX').onclick = () => saveXlsx(`${PID}_komplekteerimine_${o.created_at.slice(0, 10)}.xlsx`, [['Komplekteerimine', [['Projekt', PROJ.name], ['Objektiladu', o.ladu || ''], ['Kuupäev', dt], [], ['Kood', 'Kogus', 'Uksed'], ...items.map(i => [String(i.code).toUpperCase(), i.qty, itemTags(i).join(', ')])]]]);
   C.querySelector('#plP').onclick = () => printPick({ project: PROJ.name, address: PROJ.address, ladu: o.ladu, date: dt, by: o.created_by_name, wh: wh ? wh.name : '', done: o.done_at ? new Date(o.done_at).toLocaleString('et-EE') + (o.done_by ? ' · ' + o.done_by : '') : '' }, items.map(i => ({ ...i, tagsTxt: itemTags(i).join(', ') })));
   const snd = C.querySelector('#plSend'); if (snd) snd.onclick = async () => {
@@ -1177,12 +1241,12 @@ async function projectForm(pj, objId) {
     if (pj) { members = (await rest('project_members?select=user_id&project_id=eq.' + encodeURIComponent(pj.id)) || []).map(m => m.user_id); const pp = await rest('project_prices?select=*&project_id=eq.' + encodeURIComponent(pj.id)); if (pp && pp[0]) pr = pp[0]; }
   } catch (e) { toast('Viga: ' + e.message); return; }
   const ins = Object.assign({ rate: 0, mech: 20, el: 30, storage: 10, closer: 15 }, pr.install || {});
-  let parsed = null, newPrices = null;
+  let parsed = null, newPrices = null, pjOld = null, newRooms = null;
   const C = modal(`<h2>${pj ? '⚙ ' + esc(pj.name) : '+ Lisa projekt'}</h2>
     <div class="frm">
       <label>Plaani HTML-fail${pj ? ' (uuendamiseks)' : ''}</label><input type="file" id="pfHtml" accept=".html,text/html">
       <label>Projekti nimi *</label><input id="pfName" value="${esc(pj ? pj.name : '')}">
-      <label>Objekt *</label><select id="pfObj"><option value="">– vali –</option>${OBJS.filter(o => o.manage || (pj && pj.object_id === o.id)).map(o => `<option value="${esc(o.id)}"${(pj ? pj.object_id : objId) === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>
+      <label>Objekt *</label><select id="pfObj"><option value="">– vali –</option>${OBJS.filter(o => o.manage || (can('pset') && o.access) || (pj && pj.object_id === o.id)).map(o => `<option value="${esc(o.id)}"${(pj ? pj.object_id : objId) === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>
       <label>Directo objekt (arve)</label><select id="pfDObj"></select>
       <label>Aadress</label><input id="pfAddr" value="${esc(pj ? pj.address || '' : '')}">
       <label>Komplekteeriv ladu</label><select id="pfWh"><option value="">– vali –</option>${whs.filter(w => w.active || (pj && pj.warehouse_id === w.id)).map(w => `<option value="${w.id}"${pj && pj.warehouse_id === w.id ? ' selected' : ''}>${esc(w.name)} · ${esc(w.email)}</option>`).join('')}</select>
@@ -1191,6 +1255,8 @@ async function projectForm(pj, objId) {
       <span></span><div class="sub" style="margin:0">* kohustuslik</div>
     </div>
     <div id="pfPrev"></div>
+    ${pj ? `<div class="frm"><label>Ruuminimed plaanidest</label><div><input type="file" id="pfRooms" accept=".eml,.pdf,message/rfc822,application/pdf" multiple><div class="sub" id="pfRoomsMsg">Vali esialgne e-kiri (.eml) või korruseplaanide PDF-id – rakendus loeb ruumide numbrid ja nimed.</div></div>
+      <label>Üürnikud</label><div id="pfTen" class="sub">Laadin…</div></div>` : ''}
     <h3>Paigaldajad ja ehitajad</h3><div id="pfMem">${profiles.length ? profiles.map(p => `<label style="display:inline-flex;gap:4px;margin:3px 10px 3px 0"><input type="checkbox" value="${p.user_id}"${members.includes(p.user_id) ? ' checked' : ''}> ${esc(p.name)} <span class="r">(${esc(ROLE_N[p.role])})</span></label>`).join('') : '<div class="sub">Kasutajaid pole veel. Kutsu neid nupuga „✉ Kutsu“ või avalehel „👥 Kasutajad“.</div>'}</div>
     <h3>Hinnad (näeb ainult projektijuht)</h3>
     <div class="frm">
@@ -1205,6 +1271,22 @@ async function projectForm(pj, objId) {
     <div class="act">${pj ? `<button id="pfArch">${pj.status === 'archived' ? 'Taasta projekt' : 'Arhiveeri projekt'}</button>` : ''}<button data-close>Katkesta</button><button class="pmb" id="pfSave">${pj ? 'Salvesta' : 'Avalda projekt'}</button></div>`);
   const fillD = () => { const o = OBJS.find(x => x.id === $('pfObj').value); const cs = o ? o.codes || [] : []; const cur = pj ? pj.directo_obj : ''; $('pfDObj').innerHTML = (cs.length > 1 ? '<option value="">– vali –</option>' : '') + cs.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join(''); };
   fillD(); C.querySelector('#pfObj').onchange = fillD;
+  if (pj) (async () => {
+    try { pjOld = (PID === pj.id && P) ? P : await (await projFetch(pj.id + '/project.json')).json(); } catch (e) { pjOld = null; }
+    const el = C.querySelector('#pfTen'); if (!el) return;
+    const rps = [...new Set(((pjOld && pjOld.doors) || []).map(d => d.rp).filter(x => x != null && x !== '').map(String).filter(x => /^\d+[a-z]?$/i.test(x) || x.toLowerCase() === 'üld'))].sort((a, b) => (isNaN(a) - isNaN(b)) || (+a - +b) || a.localeCompare(b));
+    const tn = (pjOld && pjOld.tenants) || {};
+    el.className = 'pften'; el.innerHTML = rps.length ? rps.map(r => `<label>${String(r).toLowerCase() === 'üld' ? 'üldpind' : 'rendipind ' + esc(r)}</label><input data-rp="${esc(r)}" value="${esc(tn[r] || '')}" placeholder="${String(r).toLowerCase() === 'üld' ? 'nt Üldkasutatav' : 'nt Apollo'}">`).join('') : '<div class="sub">Ustel pole rendipindu.</div>';
+    const n = pjOld && pjOld.rooms ? Object.keys(pjOld.rooms).length : 0; if (n) C.querySelector('#pfRoomsMsg').textContent = 'Praegu teada ' + n + ' ruumi nime. Uus fail asendab need.';
+  })();
+  if (C.querySelector('#pfRooms')) C.querySelector('#pfRooms').onchange = async ev => {
+    const m = C.querySelector('#pfRoomsMsg'); m.textContent = 'Loen…';
+    try { const r = await window.Ruumid.roomsFromFiles([...ev.target.files], n => { m.textContent = 'Loen: ' + n; }); const k = Object.keys(r.rooms);
+      if (!k.length) { m.textContent = 'Ruumide nimesid ei leitud' + (r.files.length ? ' (' + r.files.join(', ') + ')' : ' – failis polnud PDF-plaane') + '.'; return; }
+      newRooms = r.rooms; const doors = (pjOld && pjOld.doors) || [], hit = doors.filter(d => window.Ruumid.roomCodes(d.rooms).some(c => c && r.rooms[window.Ruumid.key(c)])).length;
+      m.innerHTML = `Leitud <b>${k.length}</b> ruumi (${esc(r.files.join(', '))}). Uksi, millel on ruuminimi: <b>${hit}/${doors.length}</b>. Näiteks: ${k.slice(0, 4).map(x => esc(r.rooms[x].n)).join(', ')}… Salvesta projekt.`; }
+    catch (e) { m.textContent = 'Ei õnnestunud: ' + e.message; }
+  };
   C.querySelector('#pfHtml').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
@@ -1250,9 +1332,18 @@ async function projectForm(pj, objId) {
       if (parsed) {
         const floors = parsed.D.floors.map(f => ({ k: f.k, n: f.n, img: 'plan' + f.k + '.jpg' }));
         for (const f of parsed.D.floors) { if (!parsed.imgs[f.k]) continue; $('pfMsg').textContent = 'Laen üles plaani: ' + f.n; await putFile(id + '/plan' + f.k + '.jpg', await (await fetch(parsed.imgs[f.k])).blob(), 'image/jpeg'); }
-        const pjson = { id, name, floors, doors: parsed.D.doors, updated: new Date().toISOString() };
+        const pjson = { id, name, floors, doors: parsed.D.doors, rooms: newRooms || (pjOld && pjOld.rooms) || undefined, tenants: (() => { const tn = { ...((pjOld && pjOld.tenants) || {}) }; C.querySelectorAll('#pfTen [data-rp]').forEach(i => { if (i.value.trim()) tn[i.dataset.rp] = i.value.trim(); else delete tn[i.dataset.rp]; }); return tn; })(), updated: new Date().toISOString() };
         await putFile(id + '/project.json', new Blob([JSON.stringify(pjson)], { type: 'application/json' }), 'application/json');
         row.door_count = parsed.D.doors.length;
+      }
+      if (pj && !parsed && pjOld && C.querySelector('#pfTen input,#pfRooms')) {
+        const tn = {}; C.querySelectorAll('#pfTen [data-rp]').forEach(i => { if (i.value.trim()) tn[i.dataset.rp] = i.value.trim(); });
+        if (newRooms || JSON.stringify(tn) !== JSON.stringify(pjOld.tenants || {})) {
+          $('pfMsg').textContent = 'Salvestan ruuminimed…'; const pjson = { ...pjOld, rooms: newRooms || pjOld.rooms, tenants: tn, updated: new Date().toISOString() };
+          await putFile(id + '/project.json', new Blob([JSON.stringify(pjson)], { type: 'application/json' }), 'application/json');
+          try { const c = await cacheOpen(); if (c) for (const k of await c.keys()) if (k.url.includes('/' + id + '/project.json')) await c.delete(k); } catch (e) { }
+          if (PID === id && P) { P.rooms = pjson.rooms; P.tenants = tn; }
+        }
       }
       if (pj) await rest('projects?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(row) });
       else await rest('projects', { method: 'POST', body: JSON.stringify({ id, ...row }) });
@@ -1351,7 +1442,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { get viewAs() { return VIEW_AS; }, rest, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
+window.LP = { get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {
