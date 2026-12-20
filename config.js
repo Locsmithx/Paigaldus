@@ -17,21 +17,21 @@ window.LP_CFG = {
     { id: 'hobe', label: 'Roostevaba', color: '#9ca3af', re: /roostevaba|rst\b|kroom|satiin/i },
   ],
 
-  // filtrid plaanivaates. Iga filter lülitub eraldi; sisselülitatud filtrid liituvad (VÕI).
+  // filtrid plaanivaates. Iga filter lülitub eraldi; sisselülitatud filtrid liituvad (VÕI). g 'st' = näidatakse olekunuppudena, kv = kiibi tekst „Võti: väärtus“.
   // test(d, x): d = uks, x = abifunktsioonid (state, isFront, diff, mine, tone)
   FILTERS: [
-    { id: 's0', label: 'Paigaldamata', color: '#d32f2f', test: (d, x) => x.state(d) === 0 },
-    { id: 's1', label: 'Osaliselt', color: '#f59e0b', dark: true, test: (d, x) => x.state(d) === 1 },
-    { id: 's2', label: 'Valmis', color: '#16a34a', test: (d, x) => x.state(d) === 2 },
-    { id: 'front', label: 'Aktiivne front', color: '#145FAC', test: (d, x) => x.isFront(d) },
-    { id: 'pass1', label: 'Läbipääs 1p', color: '#eab308', dark: true, test: d => d.pass === 1, hideEmpty: true },
-    { id: 'pass2', label: 'Läbipääs 2p', color: '#f97316', test: d => d.pass === 2, hideEmpty: true },
+    { id: 's0', g: 'st', label: 'Paigaldamata', color: '#d32f2f', test: (d, x) => x.state(d) === 0 },
+    { id: 's1', g: 'st', label: 'Osaliselt', color: '#f59e0b', dark: true, test: (d, x) => x.state(d) === 1 },
+    { id: 's2', g: 'st', label: 'Valmis', color: '#16a34a', test: (d, x) => x.state(d) === 2 },
+    { id: 'front', kv: ['Front', 'aktiivne'], label: 'Aktiivne front', color: '#145FAC', test: (d, x) => x.isFront(d) },
+    { id: 'pass1', g: 'pass', kv: ['Läbipääs', '1p'], label: 'Läbipääs 1p', color: '#eab308', dark: true, test: d => d.pass === 1, hideEmpty: true },
+    { id: 'pass2', g: 'pass', kv: ['Läbipääs', '2p'], label: 'Läbipääs 2p', color: '#f97316', test: d => d.pass === 2, hideEmpty: true },
     { id: 'prob', label: 'Probleem', color: '#8e24aa', test: (d, x) => x.diff(d) },
-    { id: 'mine', label: 'Minu uksed', color: '#0e7490', test: (d, x) => x.mine(d), noCount: false },
+    { id: 'mine', kv: ['Vastutaja', 'mina'], label: 'Minu uksed', color: '#0e7490', test: (d, x) => x.mine(d), noCount: false },
     { group: 'tone' },
-    { id: 'hobe', label: 'Roostevaba', color: '#9ca3af', dark: true, test: (d, x) => x.tone(d) === 'hobe', hideEmpty: true },
-    { id: 'must', label: 'Must', color: 'var(--mustc)', test: (d, x) => x.tone(d) === 'must', hideEmpty: true, mustText: true },
-    { id: 'pronks', label: 'Pronks', color: '#a0652e', test: (d, x) => x.tone(d) === 'pronks', hideEmpty: true },
+    { id: 'hobe', g: 'tone', kv: ['Toon', 'roostevaba'], label: 'Roostevaba', color: '#9ca3af', dark: true, test: (d, x) => x.tone(d) === 'hobe', hideEmpty: true },
+    { id: 'must', g: 'tone', kv: ['Toon', 'must'], label: 'Must', color: 'var(--mustc)', test: (d, x) => x.tone(d) === 'must', hideEmpty: true, mustText: true },
+    { id: 'pronks', g: 'tone', kv: ['Toon', 'pronks'], label: 'Pronks', color: '#a0652e', test: (d, x) => x.tone(d) === 'pronks', hideEmpty: true },
   ],
 
   // projekti külgmenüü (arvutis vasakul ülalt alla, telefonis „Rohkem“ all).

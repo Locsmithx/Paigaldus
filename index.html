@@ -603,6 +603,122 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
  .gbody{grid-template-columns:1fr}.gw{min-width:760px}.gnav b{font-size:13px;width:100%;margin:4px 0 0}
  .gtop h2{font-size:20px}
 }
+
+/* v28 uste plaani päis: Lineari laadi hele stiil */
+body.nd{--bg:#fff;--line:#e6e7ea;--soft:#f4f4f6;--tx:#1b1c1f;--tx2:#5f636a;--tx3:#8a8d93;--acc:#5e6ad2;--todo:#9a9da3;--part:#d99a00;--done:#1f9a5e;--prob:#e5484d;--sel:#1b1c1f;--selt:#fff}
+body.nd.dark{--bg:#0b0c0e;--line:#26282d;--soft:#17181b;--tx:#eceef1;--tx2:#a0a4ab;--tx3:#73777e;--todo:#80848b;--sel:#26282d;--selt:#fff}
+body.nd #app .pmain{background:var(--bg)}
+body.nd #app .wrap{padding:0 24px 16px;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--tx);font-size:14px}
+body.nd #app .wrap b,body.nd .phprog,body.nd .stb,body.nd .phcnt{font-variant-numeric:tabular-nums}
+body.nd header.top{height:52px;margin:0 -24px;padding:0 24px;border-bottom:1px solid var(--line);flex-wrap:nowrap;gap:6px}
+body.nd header.top::after{display:none}
+body.nd .pcrumb{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2);white-space:nowrap;overflow:hidden;min-width:0}
+body.nd .pcrumb a{color:var(--tx2);text-decoration:none}body.nd .pcrumb a:hover{color:var(--tx)}body.nd .pcrumb i{font-style:normal;color:var(--tx3)}body.nd .pcrumb b{color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+body.nd header.top .ib{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);box-shadow:none;padding:0 14px;font-size:14px;font-weight:500}
+body.nd header.top .phexp{display:inline-flex;align-items:center}
+body.nd #bPick{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important;border-radius:8px;height:40px;font-weight:600}
+.phsync{display:none}body.nd .phsync{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;background:var(--soft);color:var(--tx2);font-size:13px;white-space:nowrap}
+body.nd .phsync i{width:8px;height:8px;border-radius:50%;background:var(--done)}body.nd .phsync.pend i{background:var(--part)}body.nd .phsync.off i{background:var(--prob)}body.nd .phsync.off,body.nd .phsync.pend{color:var(--tx)}
+.ph2,.phst,.phfl{display:flex;align-items:center;gap:6px}
+body.nd .ph2{padding:20px 0 14px;gap:16px}
+body.nd .ph2 .ttl{display:flex;flex-direction:row;align-items:baseline;gap:12px;min-width:0;flex:0 1 auto;order:0;width:auto}
+body.nd #bPick .pki{display:none}body.nd #bPick .tx{display:inline!important}
+body.nd .phst .stb{background:var(--bg);color:var(--tx);border:1px solid var(--line)}body.nd .phst .stb.on{background:var(--sel);border-color:var(--sel);color:var(--selt)}
+body.nd .ph2 .ttl h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)}
+body.nd .phsub,body.nd .ph2 .stat{font-size:13px;color:var(--tx3);white-space:nowrap}
+body.nd .ph2 .sp{flex:1}
+body.nd .pring{display:none!important}
+body.nd .phprog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--tx2);white-space:nowrap}body.nd .phprog b{color:var(--tx);font-weight:600}
+.pbr{display:flex;width:160px;height:6px;border-radius:3px;background:var(--soft,#eee);overflow:hidden}.pbr i{display:block;height:100%}.pbr .d{background:var(--done,#1f9a5e)}.pbr .o{background:var(--part,#d99a00)}
+.phst{display:none}body.nd .phst{display:flex;padding-bottom:10px}
+.stb{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:14px;white-space:nowrap;cursor:pointer;flex:none}
+.stb b{font-weight:600}.stb.on{background:var(--sel);border-color:var(--sel);color:var(--selt)}
+.sic{display:inline-block;width:14px;height:14px;border-radius:50%;box-sizing:border-box;flex:none}
+.sic.s0{border:2px solid var(--todo)}.sic.s1{border:2px solid var(--part);background:linear-gradient(90deg,var(--part) 50%,transparent 50%)}.sic.s2{background:var(--done)}.sic.pr{background:var(--prob)}
+.stb.on .sic.s0{border-color:#fff}
+body.nd .fbar{display:flex!important;align-items:center;gap:6px;margin:0;padding-bottom:12px;position:static!important;box-shadow:none!important;background:none!important;flex-direction:row!important}
+body.nd .fbar .chips{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;flex-wrap:nowrap}
+body.nd .fbar input{flex:0 0 300px;width:300px;height:40px;box-sizing:border-box;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;font-size:14px}
+.fkc{display:inline-flex;align-items:center;height:36px;padding:0 0 0 12px;border-radius:8px;background:var(--soft);color:var(--tx2);font-size:14px;white-space:nowrap;flex:none}
+.fkc b{color:var(--tx);font-weight:600;margin-left:4px}
+.fkx{width:28px;height:28px;margin:0 4px;border:0;background:none;color:var(--tx3);border-radius:6px;font-size:13px;cursor:pointer;padding:0}.fkx:hover{background:var(--line);color:var(--tx)}
+.fadd{position:relative;flex:none}
+.fadd .fab{background:none!important;height:36px;padding:0 12px;border-radius:8px;border:1px dashed var(--line);background:none;color:var(--tx2);font-size:14px;cursor:pointer;white-space:nowrap}
+body.nd .fab{border-color:#c9cbd0}body.nd.dark .fab{border-color:#3a3d43}
+.fdd{display:none;position:fixed;z-index:60;min-width:220px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.fdd.open{display:block}.fdd button{display:flex;justify-content:space-between;gap:12px;width:100%;height:36px;padding:0 10px;border:0;background:none;color:var(--tx);font-size:14px;border-radius:6px;cursor:pointer;text-align:left}.fdd button:hover{background:var(--soft)}.fdd b{color:var(--tx3);font-weight:500}
+body.nd .phfl{margin:0 -24px;padding:8px 24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
+body.nd .phfl .sp{flex:1}.phcnt{font-size:13px;color:var(--tx3);white-space:nowrap}
+body.nd .phfl .seg,body.nd .phfl #houses{display:flex;gap:4px;overflow-x:auto;border:0;padding:0;margin:0;width:auto;order:0}
+body.nd .phfl #houses{padding-right:10px;margin-right:6px;border-right:1px solid var(--line)}
+body.nd .phfl .seg button{height:36px;padding:0 14px;border:0!important;border-radius:8px!important;background:none;color:var(--tx2);font-size:14px;font-weight:500}
+body.nd .phfl .seg button.on{background:var(--soft);color:var(--tx);font-weight:600}
+body.nd .planbox{border-radius:8px;box-shadow:none;border:1px solid var(--line);background:#fff;height:calc(100vh - 290px)}
+body.nd .zoom button{border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);box-shadow:none}
+/* uksenumbrid plaanil samades olekuvärvides */
+body.nd .mk{border:2px solid #fff;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+body.nd .mk.s0{background:#80848b;color:#fff}body.nd .mk.s1{background:#d99a00;color:#fff}body.nd .mk.s2{background:#1f9a5e;color:#fff}
+body.nd .mk.diff{outline:3px solid #e5484d;outline-offset:1px}
+@media (max-width:900px){
+ body.nd #app .wrap{padding:0 12px 74px}
+ body.nd header.top,body.nd .phfl{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+ body.nd header.top #bPick{display:inline-flex!important}
+ body.nd .fbar input{flex:0 0 220px;width:220px}
+ body.nd .phst,body.nd .fbar .chips{overflow-x:auto;scrollbar-width:none}body.nd .phst::-webkit-scrollbar,body.nd .fbar .chips::-webkit-scrollbar{display:none}
+ body.nd .planbox{height:calc(100vh - 330px)}
+}
+@media (max-width:600px){
+ body.nd .pcrumb a,body.nd .pcrumb i,body.nd header.top .phexp{display:none}
+ body.nd .pcrumb b{font-size:15px}
+ body.nd .phsync{width:32px;padding:0;justify-content:center}body.nd .phsync span{display:none}
+ body.nd .ph2{flex-direction:column;align-items:stretch;gap:8px;padding:14px 0 10px}
+ body.nd .ph2 .ttl{flex-direction:column;align-items:flex-start;gap:2px}
+ body.nd .ph2 .sp{display:none}
+ body.nd .phprog .pbr{flex:1;width:auto}
+ body.nd .fbar{flex-direction:column!important;align-items:stretch!important}
+ body.nd .fbar input{order:-1;flex:none;width:100%}
+}
+
+/* v28 kogu Pastaka kujundus: hele, peened jooned, üks aktsent */
+body.nd{--b:#5e6ad2;--bd:#4c57bd;--ln:#e6e7ea;--cd:#fff;--in:#fff;--mu:#5f636a;background:#fff;color:var(--tx)}
+body.nd.dark{--ln:#26282d;--cd:#111214;--in:#111214;--mu:#a0a4ab;background:#0b0c0e}
+.eic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-right:.35em;flex:none}
+.eiw{display:contents}
+/* külgmenüü */
+body.nd .pnav,body.nd .nav{background:#f7f7f8!important;color:var(--tx2);border-right:1px solid var(--line)}
+body.nd .pnav a,body.nd .nav a{color:var(--tx2)!important;border-radius:8px}
+body.nd .pnav a:hover,body.nd .pnav a.on,body.nd .nav a:hover,body.nd .nav a.on{background:#ebebee!important;color:var(--tx)!important}
+body.nd .pnav .nlab,body.nd .nav .nlab{color:var(--tx3)}body.nd .pnav .nback{color:var(--tx3)!important}
+body.nd .pnav .cnt,body.nd .nav .cnt{background:none!important;color:var(--tx3)!important;font-variant-numeric:tabular-nums}
+body.nd .pnav .nuser,body.nd .nav .nuser{border-top:1px solid var(--line)!important;color:var(--tx)}body.nd .pnav .nuser span,body.nd .nav .nuser span{color:var(--tx3)}
+body.nd:not(.dark) img.navlogo{content:url(logo-pastakas.svg)}
+body.nd.dark .pnav,body.nd.dark .nav{background:#0f1012!important}
+body.nd.dark .pnav a:hover,body.nd.dark .pnav a.on,body.nd.dark .nav a:hover,body.nd.dark .nav a.on{background:#1c1d21!important}
+/* avaleht: kaardid */
+body.nd .hmain{background:var(--bg)}
+body.nd .ocard,body.nd .pcard{border-radius:8px;box-shadow:none;border:1px solid var(--line);transition:border-color .15s}
+body.nd .ocard:hover,body.nd .pcard:hover{transform:none;box-shadow:none;border-color:#c9cbd0}
+body.nd .ocard .oimg{border-radius:7px 7px 0 0}
+body.nd .pcard h3,body.nd .ocard .onm{font-weight:600;letter-spacing:-.01em}
+body.nd .hbar h2{font-size:20px;font-weight:600}
+body.nd .oedit{border-radius:8px!important;box-shadow:none!important}
+/* edenemise rõngas: õhuke, protsent keskel */
+.ring circle{stroke-width:4}
+body.nd .ring .t{stroke:var(--line)}body.nd .ring .v,body.nd .ring.ok .v{stroke:var(--done)}
+body.nd .ring b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--tx)}
+/* nupud, väljad, aknad */
+body.nd button,body.nd .ib{border-radius:8px}
+body.nd input,body.nd select,body.nd textarea{border-radius:8px;border-color:var(--line)}
+body.nd .card{border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.14),0 0 0 1px var(--line)}
+body.nd .dlg.side .card{border-radius:12px}
+body.nd .okb,body.nd .pmb{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+body.nd .seg button.on,body.nd .gseg button.on{background:var(--sel)!important;border-color:var(--sel)!important;color:var(--selt)!important}
+body.nd .gseg{border-radius:8px}body.nd .gseg button{border-radius:6px}
+body.nd .side{border-radius:0;box-shadow:none;border-left:1px solid var(--line)}
+body.nd .ptab{background:var(--bg);border-top:1px solid var(--line);box-shadow:none}
+body.nd .ptab a.on{color:var(--tx)}
+body.nd .phfl .seg button.on{background:var(--soft)!important;color:var(--tx)!important;border-color:transparent!important}
+body.nd #hTitle{font-weight:600;font-size:24px;letter-spacing:-.01em}
 </style>
 </head>
 <body>
@@ -669,13 +785,14 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
 <div class="wrap">
 <header class="top">
 <img src="logo-pastakas.svg" alt="Pastakas" class="hlogo pk" id="logoBtn" title="Objektid">
-<div class="ttl"><div class="pcrumb" id="pCrumb"></div><h1 id="title">Paigaldusplaan</h1><span class="stat" id="stat"></span></div><span class="pring" id="pRing"></span>
-<div class="seg" id="floors"></div>
+<div class="pcrumb" id="pCrumb"></div>
 <span class="sp"></span>
+<span class="phsync" id="phSync"></span>
 <button id="bFrontSet" class="ib pri" style="display:none" title="Määra aktiivne front">◎ <span class="tx">Määra front</span></button>
-<button id="bPick" class="ib" title="Komplekteerimine">📦 <span class="tx">Komplekteerimine</span></button>
 <button id="bCal" class="ib sq" title="Kalender ja päevaraport">📅</button>
 <button id="bList" class="ib" title="Ustenimekiri">☰ <span class="tx">Uksed</span></button>
+<button id="bExp" class="ib phexp" title="Paigaldused tabelina, Excel">Ekspordi</button>
+<button id="bPick" class="ib" title="Komplekteerimine"><span class="pki">📦 </span><span class="tx">Komplekteeri</span></button>
 <div class="mwrap"><button id="bMenu" class="ib" title="Rohkem">⋯ <span class="tx">Rohkem</span></button>
 <div class="menu" id="menu">
 <div class="mh" id="uName"></div>
@@ -687,8 +804,11 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
 <button id="bOut">⎋ Logi välja</button>
 </div></div>
 </header>
+<div class="ph2"><div class="ttl"><h1 id="title">Paigaldusplaan</h1><span class="phsub" id="phSub"></span><span class="stat" id="stat"></span></div><span class="sp"></span><div class="phprog" id="phProg"></div><span class="pring" id="pRing"></span></div>
+<div class="phst" id="phSt"></div>
 <div id="frontBar" class="frontbar" style="display:none"></div>
-<div class="fbar"><input id="q" type="search" placeholder="Otsi: 580, VU-1, ruum…" autocomplete="off"><span id="fbar" class="chips"></span></div>
+<div class="fbar"><span id="fbar" class="chips"></span><input id="q" type="search" placeholder="Otsi ust, koodi, ruumi…" autocomplete="off"></div>
+<div class="phfl"><div class="seg" id="floors"></div><span class="sp"></span><span class="phcnt" id="phCnt"></span></div>
 <div class="main">
 <div class="planbox" id="pb">
 <div class="zoom"><button id="zIn" title="Suurenda">+</button><button id="zOut" title="Vähenda">−</button><button id="zFit" title="Kogu plaan">⤢</button></div>
@@ -718,8 +838,9 @@ body.dark .ge.ginstall{background:#16653444;color:#BBF7D0}body.dark .ge.gmeeting
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="config.js?v=24"></script>
-<script src="app.js?v=27"></script>
+<script src="config.js?v=28"></script>
+<script src="ikoonid.js?v=28"></script>
+<script src="app.js?v=29"></script>
 <script src="graafik.js?v=27"></script>
 <script src="ruumid.js?v=26"></script>
 <script src="arendus.js?v=27"></script>
