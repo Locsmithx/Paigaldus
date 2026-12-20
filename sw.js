@@ -1,5 +1,5 @@
 // rakenduse kest võrguta kasutamiseks (kliendi andmeid siin pole)
-const C = 'lp-shell-v29', FILES = ['./', 'index.html', 'config.js?v=29', 'ikoonid.js?v=28', 'app.js?v=31', 'ruumid.js?v=26', 'graafik.js?v=28', 'arendus.js?v=27', 'vestlus.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png', 'logo-light.png', 'logo-pastakas.svg', 'logo-pastakas-light.svg', 'pastakas-icon.svg', 'objektid/VILJTAR.jpg', 'objektid/PARN.jpg', 'objektid/TA74.jpg', 'objektid/HULGIHOOL.jpg'];
+const C = 'lp-shell-v31', FILES = ['./', 'index.html', 'config.js?v=30', 'ikoonid.js?v=28', 'app.js?v=32', 'ruumid.js?v=26', 'graafik.js?v=29', 'arendus.js?v=27', 'vestlus.js?v=2', 'laoseis.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png', 'logo-light.png', 'logo-pastakas.svg', 'logo-pastakas-light.svg', 'pastakas-icon.svg', 'objektid/VILJTAR.jpg', 'objektid/PARN.jpg', 'objektid/TA74.jpg', 'objektid/HULGIHOOL.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

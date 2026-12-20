@@ -371,6 +371,7 @@ async function startProject(pid) {
 // ---------- projekti külgmenüü (arvuti) ja alumine riba (telefon) ----------
 const icon = n => `<svg class="ico" viewBox="0 0 24 24">${(CFG.ICONS || {})[n] || ''}</svg>`;
 const PROJECT_ACTIONS = {
+  stock: () => window.Laoseis && window.Laoseis.open(),
   chat: () => openChat({ project: PID }),
   plan: () => { setSide(false); closeCard(); },
   list: () => setSide(!$('side').classList.contains('open')),
@@ -1483,7 +1484,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { openChat, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
+window.LP = { openChat, saveXlsx, get P() { return P; }, get ST() { return ST; }, get PROJ() { return PROJ; }, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {

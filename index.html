@@ -554,7 +554,8 @@ body.dark #sched{--g8:#1E3A8A55;--g8t:#BFDBFE;--gx:#5B21B655;--gxt:#DDD6FE;--gv:
 .gnav{display:flex;gap:6px;align-items:center}.gnav b{margin-left:6px;font-size:15px}
 .gnav button,.gbtn button{border:1px solid var(--ln,#E5E7EB);background:var(--cd,#fff);color:inherit;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 .gbtn{display:flex;flex-wrap:wrap;gap:6px}
-.gbody{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.gbody{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}.gbody.noside{grid-template-columns:minmax(0,1fr)}
+#gSide.on{background:var(--soft,#f4f4f6)}
 .gscroll{overflow:auto;background:var(--cd,#fff);border:1px solid var(--ln,#E5E7EB);border-radius:12px}
 .gw,.gm{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .gw th,.gw td,.gm th,.gm td{border-bottom:1px solid var(--ln,#E5E7EB);border-right:1px solid var(--ln,#E5E7EB)}
@@ -752,7 +753,25 @@ body.nd .okb,body.nd .pmb,body.nd #bPick{font-weight:500}
 body.nd .lockb{background:var(--soft)!important;border:1px solid var(--line)!important;color:var(--tx)!important;border-radius:8px}
 body.nd .xcl{width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--tx3)}body.nd .xcl:hover{background:var(--soft);color:var(--tx)}
 
+/* v31 objektiladu */
+#card2:has(.lsh){max-width:1000px;width:96vw}
+.lsh{display:flex;align-items:flex-start;gap:8px}.lsh h2{margin:0 0 2px}.lsh .sp,.lsbar .sp{flex:1}
+.lsbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 10px}.lsbar input{flex:0 0 240px;width:240px!important;margin:0!important;display:inline-block!important;height:36px;border:1px solid var(--line,#e6e7ea);border-radius:8px;padding:0 10px}
+.lsbar #lsX{height:36px;border:1px solid var(--line,#e6e7ea);border-radius:8px;background:var(--bg,#fff);padding:0 12px}
+.lst{max-height:60vh;overflow:auto;border:1px solid var(--line,#e6e7ea);border-radius:8px}
+.lst table{width:100%;border-collapse:collapse;font-size:13.5px}.lst th{position:sticky;top:0;background:var(--soft,#f4f4f6);text-align:left;font-weight:500;color:var(--tx2,#5f636a);padding:8px 10px;font-size:12.5px}
+.lst td{padding:7px 10px;border-top:1px solid var(--line,#e6e7ea)}.lst .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.lst .c{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;white-space:nowrap}
+.lst tr.neg td{background:#fdecec}.lst tr.neg small{color:#c62828}body.nd.dark .lst tr.neg td{background:#3b1212}
+.lst tfoot td{position:sticky;bottom:0;background:var(--soft,#f4f4f6);font-size:13px}
+.lswarn{background:#fdecec;color:#8a1c1c;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}body.nd.dark .lswarn{background:#3b1212;color:#fecaca}
+.lsempty{padding:18px;text-align:center;color:var(--tx3,#8a8d93)}.lsnote{margin-top:8px;font-size:12px}
+@media(max-width:600px){.lsbar input{flex:1 1 100%;width:100%!important}.lst{max-height:65vh}.lst th:nth-child(2),.lst td:nth-child(2){display:none}}
 /* v30 vestlus */
+.chav{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#e8eaee;color:var(--tx2,#5f636a);font-weight:600;flex:none;object-fit:cover}
+body.nd.dark .chav{background:#26282d}
+.chmsg{display:flex;gap:10px;align-items:flex-start}.chmsg.cont{padding-left:42px}.chmb{flex:1;min-width:0}
+.chme{padding:0}.prf{display:flex;align-items:center;gap:16px;margin:14px 0}.prfb{display:flex;flex-direction:column;gap:6px}
+.nuser{cursor:pointer}
 #schedChat{display:none}#home.schedv #schedChat{display:block;margin-top:16px}
 #schedChat .chemb{border:1px solid var(--line,#e6e7ea);border-radius:8px;height:420px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#fff)}
 .chw{display:grid;grid-template-columns:300px 1fr;border:1px solid var(--line,#e6e7ea);border-radius:8px;height:calc(100vh - 80px);min-height:420px;overflow:hidden;background:var(--bg,#fff)}
@@ -834,7 +853,7 @@ body.nd .xcl{width:32px;height:32px;border-radius:8px;border:0;background:none;c
 <a href="#" data-nav="obj" class="on nproj"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Objektid</span></a>
 <a href="#" data-nav="all" class="nproj"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Kõik projektid</span></a>
 <a href="#" data-nav="sched" id="navSched" style="display:none"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/></svg><span class="dk">Tööaeg ja graafik</span><span class="ph">Graafik</span></a>
-<a href="#" data-nav="chat" id="navChat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="dk">Vestlus</span><i class="cnt" data-chatbadge></i></a>
+<a href="#" data-nav="chat" id="navChat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="dk">Vestlus</span><span class="ph">Vestlus</span><i class="cnt" data-chatbadge></i></a>
 <div id="navPm"><div class="nlab">Haldus</div>
 <a href="#" data-nav="users"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>Kasutajad</span></a>
 <a href="#" data-nav="wh"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg><span>Laod</span></a>
@@ -919,12 +938,13 @@ body.nd .xcl{width:32px;height:32px;border-radius:8px;border:0;background:none;c
 <div class="dlg" id="dlgPin"><div class="card" style="max-width:320px;min-height:0;margin-top:20vh;text-align:center"><h2 id="pinTitle">PIN</h2><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:26px;letter-spacing:10px;text-align:center;width:160px;padding:6px;margin:8px 0"><div id="pinMsg" style="color:#c62828;min-height:18px"></div><div class="act" style="justify-content:center"><button id="pinNo">Katkesta</button><button id="pinOk" class="on">OK</button></div></div></div>
 <div id="toast"></div>
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
-<script src="config.js?v=29"></script>
+<script src="config.js?v=30"></script>
 <script src="ikoonid.js?v=28"></script>
-<script src="app.js?v=31"></script>
-<script src="graafik.js?v=28"></script>
+<script src="app.js?v=32"></script>
+<script src="graafik.js?v=29"></script>
 <script src="ruumid.js?v=26"></script>
 <script src="arendus.js?v=27"></script>
-<script src="vestlus.js?v=1"></script>
+<script src="vestlus.js?v=2"></script>
+<script src="laoseis.js?v=1"></script>
 </body>
 </html>

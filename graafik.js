@@ -42,7 +42,7 @@ const qRange = (y, q) => [y + '-' + pad(q * 3 + 1) + '-01', iso(new Date(y, q * 
 const mRange = (y, m) => [y + '-' + pad(m + 1) + '-01', iso(new Date(y, m + 1, 0))];
 
 // ---------- olek ----------
-const S = { obj: '', cals: [], cal: '', view: 'week', ref: new Date(), people: [], sh: {}, ot: [], ev: [], req: [], edit: false, all: false, me: null, el: null, loaded: [] };
+const S = { obj: '', cals: [], cal: '', view: 'week', ref: new Date(), people: [], sh: {}, ot: [], ev: [], req: [], edit: false, all: false, me: null, el: null, loaded: [], side: false };
 const can = p => L().can(p);
 const uid = () => (L().PROFILE || {}).user_id;
 const myName = () => (L().PROFILE || {}).name || '';
@@ -152,6 +152,8 @@ async function newCal() {
   const base = (S.obj || 'CAL') + '_' + nm.trim().toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g, '').slice(0, 10);
   try { await L().rest('calendars', { method: 'POST', body: JSON.stringify({ id: base + '_' + Date.now().toString(36).slice(-4), object_id: S.obj, name: nm.trim(), sort: 9, active: true }) }); L().toast('Graafik loodud – lisa „Inimesed“'); load(); } catch (e) { L().toast('Viga: ' + e.message); }
 }
+// soovid, kvartali kokkuvõte ja tähised on nupu „Ülevaade“ all (vaikimisi peidus), et tiimi vestlus oleks graafiku all kohe näha
+function sideBtn() { const n = (S.req || []).filter(r => r.status === 'open').length; return `<button id="gSide"${S.side ? ' class="on"' : ''} title="Soovid, kvartali tunnid ja tähised">Ülevaade${n ? ` <i class="gcnt">${n}</i>` : ''}</button>`; }
 function render() {
   const el = S.el; if (!el) return;
   const isAdm = (L().PROFILE || {}).role === 'admin';
@@ -159,11 +161,12 @@ function render() {
     ${S.cals.length > 1 ? `<div class="gseg">${S.cals.map(c => `<button data-cal="${esc(c.id)}"${c.id === S.cal ? ' class="on"' : ''}>${esc((!S.obj && new Set(S.cals.map(x => x.object_id)).size > 1 ? ((objOf(c.object_id) || {}).name || '') + ' · ' : '') + c.name)}</button>`).join('')}</div>` : ''}
     <div class="gseg"><button data-v="week"${S.view === 'week' ? ' class="on"' : ''}>Nädal</button><button data-v="month"${S.view === 'month' ? ' class="on"' : ''}>Kuu</button></div>
     <div class="gnav"><button data-g="prev">◀</button><button data-g="today">Täna</button><button data-g="next">▶</button><b>${esc(title())}</b></div><span class="gsp"></span>
-    <div class="gbtn">${!S.edit && can('cal_req') ? '<button data-g="req">✉ Saada soov</button>' : ''}${(S.me && can('cal_ot')) || S.edit ? '<button data-g="ot">＋ Ületunnid</button>' : ''}${canEv() ? '<button data-g="ev">＋ Töö / sündmus</button>' : ''}${S.edit ? '<button data-g="ppl">Inimesed</button>' : ''}${S.edit && S.view === 'week' ? '<button data-g="copy" title="Kopeeri eelmise nädala vahetused tühjadele päevadele">⧉ Eelmine nädal</button>' : ''}${S.edit ? '<button data-g="imp">⇪ Impordi Excel</button>' : ''}${can('cal_export') ? '<button data-g="exp">⇩ Excel</button>' : ''}${isAdm ? '<button data-g="ics">Teams</button>' : ''}${isAdm && S.obj && !L().viewAs ? '<button data-g="newcal" title="Lisa sellele objektile veel üks graafik">＋ Graafik</button>' : ''}</div></div>
-    ${S.next ? `<div class="gnext">Selles vaates graafikut pole. Graafik jätkub <b>${esc(S.next.slice(8) + '.' + S.next.slice(5, 7) + '.' + S.next.slice(0, 4))}</b> <button data-g="gonext">Mine sinna →</button></div>` : ''}<div class="gbody"><div class="gscroll">${S.view === 'week' ? weekGrid() : monthGrid()}</div><aside class="gside">${side()}</aside></div>`;
+    <div class="gbtn">${sideBtn()}${!S.edit && can('cal_req') ? '<button data-g="req">✉ Saada soov</button>' : ''}${(S.me && can('cal_ot')) || S.edit ? '<button data-g="ot">＋ Ületunnid</button>' : ''}${canEv() ? '<button data-g="ev">＋ Töö / sündmus</button>' : ''}${S.edit ? '<button data-g="ppl">Inimesed</button>' : ''}${S.edit && S.view === 'week' ? '<button data-g="copy" title="Kopeeri eelmise nädala vahetused tühjadele päevadele">⧉ Eelmine nädal</button>' : ''}${S.edit ? '<button data-g="imp">⇪ Impordi Excel</button>' : ''}${can('cal_export') ? '<button data-g="exp">⇩ Excel</button>' : ''}${isAdm ? '<button data-g="ics">Teams</button>' : ''}${isAdm && S.obj && !L().viewAs ? '<button data-g="newcal" title="Lisa sellele objektile veel üks graafik">＋ Graafik</button>' : ''}</div></div>
+    ${S.next ? `<div class="gnext">Selles vaates graafikut pole. Graafik jätkub <b>${esc(S.next.slice(8) + '.' + S.next.slice(5, 7) + '.' + S.next.slice(0, 4))}</b> <button data-g="gonext">Mine sinna →</button></div>` : ''}<div class="gbody${S.side ? '' : ' noside'}"><div class="gscroll">${S.view === 'week' ? weekGrid() : monthGrid()}</div>${S.side ? `<aside class="gside">${side()}</aside>` : ''}</div>`;
   el.querySelectorAll('[data-cal]').forEach(b => b.onclick = async () => { S.cal = b.dataset.cal; L().LS.set('gcal', S.cal); await loadCal(); icsSync(); });
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { S.view = b.dataset.v; L().LS.set('gview', S.view); await reload(); });
   el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => ACT[b.dataset.g]());
+  const sb = el.querySelector('#gSide'); if (sb) sb.onclick = () => { S.side = !S.side; L().LS.set('gside', S.side); render(); };
   el.querySelectorAll('td.gk').forEach(td => td.onclick = e => { if (e.target.closest('[data-ev]')) return; cellForm(+td.dataset.p, td.dataset.d); });
   el.querySelectorAll('[data-ev]').forEach(x => x.onclick = e => { e.stopPropagation(); const ev = S.ev.find(v => v.id === +x.dataset.ev); if (evEditable(ev)) evForm(ev); else evInfo(ev); });
   if (S.view === 'week') {
@@ -492,5 +495,5 @@ async function icsForm() {
   C.querySelector('#giS').onclick = async () => { try { await saveU(); const r = await fn('ics-sync', { cal_id: S.cal, force: true }); L().toast(r.skipped ? 'Vahele jäetud: ' + r.skipped : 'Koosolekuid: ' + r.events); $close(); reload(); } catch (e) { L().toast('Viga: ' + e.message); } };
 }
 
-window.Graafik = { open(el, obj) { S.el = el; S.obj = obj || ''; load(); }, _t: { hol, dayNorm, isShort, days, stats, S } };
+window.Graafik = { open(el, obj) { S.el = el; S.obj = obj || ''; S.side = !!L().LS.get('gside', false); load(); }, _t: { hol, dayNorm, isShort, days, stats, S } };
 })();

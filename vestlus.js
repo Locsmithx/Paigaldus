@@ -17,6 +17,10 @@ const now = () => new Date().toISOString();
 const hm = d => new Date(d).toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' });
 const dlabel = d => { const x = new Date(d), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1); return x.toDateString() === t.toDateString() ? 'Täna' : x.toDateString() === y.toDateString() ? 'Eile' : x.toLocaleDateString('et-EE', { weekday: 'short', day: 'numeric', month: 'long' }); };
 const ago = d => { const x = new Date(d), t = new Date(); return x.toDateString() === t.toDateString() ? hm(d) : x.toLocaleDateString('et-EE', { day: 'numeric', month: 'numeric' }); };
+// profiilipilt või initsiaalid
+const ini = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+function av(uid, sz = 32) { const u = (S.users || []).find(x => x.user_id === uid) || {}; return u.avatar ? `<img class="chav" src="${u.avatar}" alt="" style="width:${sz}px;height:${sz}px">` : `<span class="chav" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px">${esc(ini(u.name))}</span>`; }
+const dmOther = r => r.kind === 'dm' && r.ref ? r.ref.split(':').find(x => x !== me()) : null;
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
 
 // ---------- andmed ----------
@@ -67,7 +71,7 @@ async function pushBtn(b) {
 function badge() { document.querySelectorAll('[data-chatbadge]').forEach(e => { e.textContent = S.unread || ''; }); }
 function listH() {
   const q = S.q.toLowerCase(), rs = S.rooms.filter(r => !q || (r.title || '').toLowerCase().includes(q));
-  return rs.map(r => `<button class="chri${S.cur === r.room_id ? ' on' : ''}${r.unread && !r.muted ? ' un' : ''}" data-r="${r.room_id}"><span class="chk">${KI[r.kind] || ''}</span><span class="chm"><span class="cht"><b>${esc(r.title)}</b><small>${r.last_txt ? esc(ago(r.last_at)) : ''}</small></span><span class="chs">${esc(r.last_txt || 'Sõnumeid pole')}</span></span>${r.unread && !r.muted ? `<i class="chu">${r.unread}</i>` : ''}</button>`).join('') || '<div class="chempty">Vestlusi pole. Alusta nupust „Uus“.</div>';
+  return rs.map(r => `<button class="chri${S.cur === r.room_id ? ' on' : ''}${r.unread && !r.muted ? ' un' : ''}" data-r="${r.room_id}">${dmOther(r) ? av(dmOther(r), 32) : `<span class="chk">${KI[r.kind] || ''}</span>`}<span class="chm"><span class="cht"><b>${esc(r.title)}</b><small>${r.last_txt ? esc(ago(r.last_at)) : ''}</small></span><span class="chs">${esc(r.last_txt || 'Sõnumeid pole')}</span></span>${r.unread && !r.muted ? `<i class="chu">${r.unread}</i>` : ''}</button>`).join('') || '<div class="chempty">Vestlusi pole. Alusta nupust „Uus“.</div>';
 }
 function msgsH() {
   const U = Object.fromEntries((S.users || []).map(u => [u.user_id, u.name])); let h = '', pd = '', pu = '', pt = 0;
@@ -76,7 +80,7 @@ function msgsH() {
     if (m.kind === 'sys') { h += `<div class="chsys">${linkify(m.body || '')} <small>${hm(m.created_at)}</small></div>`; pu = ''; continue; }
     const t = new Date(m.created_at).getTime(), cont = pu === m.user_id && t - pt < 5 * 60000; pu = m.user_id; pt = t;
     const fl = (m.files || []).map(f => /^image\//.test(f.type) ? `<img class="chimg" data-f="${esc(f.path)}" alt="${esc(f.name)}">` : `<a class="chfile" href="#" data-f="${esc(f.path)}" data-n="${esc(f.name)}">${I.file}<span>${esc(f.name)}</span></a>`).join('');
-    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : `<div class="chh"><b>${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb">${linkify(m.body)}</div>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}`}</div>`;
+    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : av(m.user_id, 32)}<div class="chmb">${cont ? '' : `<div class="chh"><b>${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb">${linkify(m.body)}</div>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}`}</div></div>`;
   }
   return h || '<div class="chempty">Siin pole veel sõnumeid. Kirjuta esimene.</div>';
 }
@@ -85,7 +89,7 @@ function bindFiles(box) {
   box.querySelectorAll('a.chfile').forEach(a => a.onclick = async e => { e.preventDefault(); try { const u = await fileUrl(a.dataset.f); const x = document.createElement('a'); x.href = u; x.download = a.dataset.n; x.click(); } catch (er) { L().toast(er.message); } });
 }
 function roomH(r, compact) {
-  return `<div class="chrh">${compact ? '' : `<button class="chbk" id="chBk" title="Tagasi">${I.back}</button>`}<span class="chk">${KI[r.kind] || ''}</span><div class="chrt"><b>${esc(r.title)}</b><small>${r.members} liiget</small></div><span class="sp"></span>
+  return `<div class="chrh">${compact ? '' : `<button class="chbk" id="chBk" title="Tagasi">${I.back}</button>`}${dmOther(r) ? av(dmOther(r), 32) : `<span class="chk">${KI[r.kind] || ''}</span>`}<div class="chrt"><b>${esc(r.title)}</b><small>${r.members} liiget</small></div><span class="sp"></span>
     ${r.kind === 'group' ? `<button class="chib" id="chAdd" title="Lisa inimesi">${I.addu}</button>` : ''}<button class="chib${r.muted ? ' on' : ''}" id="chMute" title="${r.muted ? 'Vaigistatud – vajuta, et teavitused tagasi lülitada' : 'Vaigista selle vestluse teavitused'}">${r.muted ? I.mute : I.bell}</button></div>
     <div class="chbox" id="chBox">${S.msgs.length >= 60 ? '<button class="chmore" id="chMore">Laadi vanemad</button>' : ''}${msgsH()}</div>
     <div class="chin"><label class="chib" title="Lisa pilt või fail">${I.clip}<input type="file" id="chF" multiple hidden></label><div class="chta"><div class="chpend" id="chPend"></div><textarea id="chT" rows="1" placeholder="Kirjuta sõnum…"></textarea></div><button class="chsend" id="chS" title="Saada">${I.send}</button></div>`;
@@ -131,14 +135,25 @@ async function open(el, o = {}) {
   S.el = el; S.embed = null; el.innerHTML = '<div class="sub">Laadin vestlusi…</div>';
   let target = null; try { target = await ensure(o); } catch (e) { L().toast(e.message); }
   try { await Promise.all([rooms(), users()]); } catch (e) { el.innerHTML = `<div class="warn">Vestlust ei saanud laadida: ${esc(e.message)}<br><small>Kas v12 SQL on Supabase'is käivitatud?</small></div>`; return; }
-  el.innerHTML = `<div class="chw"><div class="chl"><div class="chlh"><h2>Vestlus</h2><span class="sp"></span><button class="chib" id="chPush"></button><button class="chnew" id="chNew">${I.plus}<span>Uus</span></button></div>
+  el.innerHTML = `<div class="chw"><div class="chl"><div class="chlh"><h2>Vestlus</h2><span class="sp"></span><button class="chib chme" id="chMe" title="Minu profiilipilt">${av(me(), 28)}</button><button class="chib" id="chPush"></button><button class="chnew" id="chNew">${I.plus}<span>Uus</span></button></div>
     <input class="chq" id="chQ" placeholder="Otsi vestlust…" value="${esc(S.q)}"><div class="chlist" id="chList">${listH()}</div></div><div class="chr" id="chRoom"><div class="chempty">Vali vestlus vasakult või alusta uut.</div></div></div>`;
-  bindList(); pushBtn(el.querySelector('#chPush'));
+  bindList(); pushBtn(el.querySelector('#chPush')); el.querySelector('#chMe').onclick = () => profile();
   el.querySelector('#chQ').oninput = e => { S.q = e.target.value; el.querySelector('#chList').innerHTML = listH(); bindList(); };
   el.querySelector('#chNew').onclick = () => pick('Uus vestlus', true, async (ids, t) => { const rid = ids.length === 1 ? await L().rpc('chat_dm', { other: ids[0] }) : await L().rpc('chat_group', { t: t || '', users: ids }); await rooms(); el.querySelector('#chList').innerHTML = listH(); bindList(); openRoom(rid, el.querySelector('#chRoom')); });
   const first = target || (S.cur && S.rooms.some(r => r.room_id === S.cur) ? S.cur : innerWidth > 760 && S.rooms[0] ? S.rooms[0].room_id : null);
   if (first) openRoom(first, el.querySelector('#chRoom'));
 }
+// profiilipilt: ruuduks lõigatud 160 px JPEG, salvestub profiili
+function square(f) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const s0 = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 160; c.getContext('2d').drawImage(im, (im.width - s0) / 2, (im.height - s0) / 2, s0, s0, 0, 0, 160, 160); URL.revokeObjectURL(im.src); res(c.toDataURL('image/jpeg', .82)); }; im.onerror = () => rej(new Error('Pilti ei saanud avada')); im.src = URL.createObjectURL(f); }); }
+async function profile() {
+  await users(); let cur = ((S.users || []).find(u => u.user_id === me()) || {}).avatar || null;
+  const C = L().modal(`<h2>Minu profiilipilt</h2><div class="sub">Pilt on näha vestluses sinu nime juures.</div><div class="prf"><span id="prfV"></span><div class="prfb"><label class="chnew">Vali pilt<input type="file" id="prfF" accept="image/*" hidden></label><button class="chnew" id="prfX">Eemalda</button></div></div><div class="act"><button data-close>Katkesta</button><button class="okb" id="prfOk">Salvesta</button></div>`);
+  const show = () => { C.querySelector('#prfV').innerHTML = cur ? `<img class="chav" src="${cur}" style="width:96px;height:96px">` : `<span class="chav" style="width:96px;height:96px;font-size:34px">${esc(ini((L().PROFILE || {}).name))}</span>`; }; show();
+  C.querySelector('#prfF').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { cur = await square(f); show(); } catch (er) { L().toast(er.message); } };
+  C.querySelector('#prfX').onclick = () => { cur = null; show(); };
+  C.querySelector('#prfOk').onclick = async () => { try { await L().rpc('set_my_avatar', { a: cur }); const u = (S.users || []).find(x => x.user_id === me()); if (u) u.avatar = cur; document.getElementById('dlg2').classList.remove('open'); L().toast('Profiilipilt salvestatud'); if (S.el && S.el.isConnected && S.el.querySelector('.chw')) open(S.el, S.cur ? { room: S.cur } : {}); } catch (e) { L().toast('Viga: ' + e.message); } };
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nuser') && !e.target.closest('a,button')) profile(); });
 // graafiku all: ühe vestluse kompaktne paneel
 async function embed(el, o) {
   if (!el) return; S.embed = el; el.innerHTML = '';
@@ -152,5 +167,5 @@ function tick() {
 }
 function boot() { rooms().catch(() => { }); tick(); const p = new URLSearchParams(location.search).get('chat'); if (p && L().openChat) { history.replaceState(null, '', location.pathname); L().openChat({ room: p }); } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.chat; if (!u || !L() || !L().openChat) return; const r = new URL(u, location.href).searchParams.get('chat'); if (r) L().openChat({ room: r }); });
-window.Chat = { open, embed, sys, boot, rooms, get unread() { return S.unread; } };
+window.Chat = { open, embed, sys, boot, rooms, profile, get unread() { return S.unread; } };
 })();
