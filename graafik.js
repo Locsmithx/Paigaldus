@@ -88,6 +88,7 @@ async function loadCal() {
   const c = S.cal;
   const [pp, ed, al, rq] = await Promise.all([L().rest('cal_people?select=*&cal_id=eq.' + c + '&order=sort,id'), L().rpc('cal_can_edit', { c }), L().rpc('cal_sees_all', { c }), L().rest('cal_requests?select=*&cal_id=eq.' + c + '&order=created_at.desc&limit=60')]);
   S.people = pp || []; S.edit = ed === true; S.all = al === true; S.req = rq || [];
+  if (window.Chat && !L().viewAs) window.Chat.embed(document.getElementById('schedChat'), { cal: c });
   if (L().viewAs) { S.edit = can('cal_edit'); S.all = S.edit || can('cal_all'); if (!S.edit) S.req = S.req.filter(r => r.user_id === uid()); } S.me = S.people.find(p => p.user_id === uid() && p.active) || null;
   await loadRange(); render();
 }
@@ -225,7 +226,7 @@ function reqForm(d) {
     <div class="act"><button data-close>Katkesta</button><button class="pmb" id="grOk">Saada</button></div>`);
   C.querySelector('#grOk').onclick = async () => {
     const t = C.querySelector('#grT').value.trim(); if (!t) { L().toast('Kirjuta soov'); return; }
-    try { await L().rest('cal_requests', { method: 'POST', body: JSON.stringify({ cal_id: S.cal, person_id: S.me ? S.me.id : null, day: C.querySelector('#grD').value || null, text: t, user_id: uid(), user_name: myName() }) }); $close(); L().toast('Soov saadetud juhile'); reload(); } catch (e) { L().toast('Viga: ' + e.message); }
+    try { await L().rest('cal_requests', { method: 'POST', body: JSON.stringify({ cal_id: S.cal, person_id: S.me ? S.me.id : null, day: C.querySelector('#grD').value || null, text: t, user_id: uid(), user_name: myName() }) }); $close(); L().toast('Soov saadetud juhile'); if (window.Chat) window.Chat.sys({ cal: S.cal }, `Soov: ${myName()}${C.querySelector('#grD').value ? ' · ' + fmt(C.querySelector('#grD').value) : ''} – ${t}`); reload(); } catch (e) { L().toast('Viga: ' + e.message); }
   };
 }
 async function moveEv(g, toP, toD) {
@@ -256,7 +257,9 @@ async function decide(id, how) {
     if (val && p && r.day) await setShift(p.id, r.day, val);
     if (p && !p.user_id && r.user_id && !L().viewAs) { try { await L().rest('cal_people?id=eq.' + p.id, { method: 'PATCH', body: JSON.stringify({ user_id: r.user_id }) }); p.user_id = r.user_id; L().toast(p.name + ' seoti kasutajaga ' + (r.user_name || '')); } catch (e) { } }
     await L().rest('cal_requests?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ status: how === 'deny' ? 'denied' : 'done', person_id: p ? p.id : r.person_id, answer: val && r.day ? (GCFG.CODES[val] || val) + ' ' + fmt(r.day) + ' kinnitatud' : ans, decided_by: myName(), decided_at: new Date().toISOString() }) });
-    L().toast(how === 'deny' ? 'Tagasi lükatud' : val ? 'Kinnitatud ja graafikusse pandud: ' + val : 'Kinnitatud'); reload();
+    L().toast(how === 'deny' ? 'Tagasi lükatud' : val ? 'Kinnitatud ja graafikusse pandud: ' + val : 'Kinnitatud');
+    if (window.Chat) window.Chat.sys({ cal: S.cal }, `${how === 'deny' ? 'Tagasi lükatud' : 'Kinnitatud'}: ${r.user_name || (p && p.name) || ''}${r.day ? ' · ' + fmt(r.day) : ''} – ${r.text}${val ? ' → ' + val : ''}${ans ? ' (' + ans + ')' : ''} · ${myName()}`);
+    reload();
   } catch (e) { L().toast('Viga: ' + e.message); }
 }
 // ---------- töö / sündmuse aken (Teamsi moodi: vasakul vorm, paremal päeva ajatelg) ----------

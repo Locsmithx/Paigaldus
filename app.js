@@ -17,7 +17,7 @@ let PERMS = new Set();
 const can = p => !!PROFILE && (PROFILE.role === 'admin' || PERMS.has(p));
 // admini eelvaade: vaata rakendust teise kasutaja/rolli silmadega (ainult lugemine, midagi ei salvestata)
 let VIEW_AS = null;
-const RO_RPC = ['objects_overview', 'projects_progress', 'cal_can_edit', 'cal_sees_all', 'cal_access', 'acted_doors', 'is_pm', 'is_admin', 'has_perm', 'my_role'];
+const RO_RPC = ['chat_list', 'chat_users', 'objects_overview', 'projects_progress', 'cal_can_edit', 'cal_sees_all', 'cal_access', 'acted_doors', 'is_pm', 'is_admin', 'has_perm', 'my_role'];
 function guardWrite(path, opt) {
   if (!VIEW_AS) return; const m = String((opt && opt.method) || 'GET').toUpperCase(); if (m === 'GET' || m === 'HEAD') return;
   const r = path.match(/^\/rest\/v1\/rpc\/(\w+)/); if (r && RO_RPC.includes(r[1])) return;
@@ -227,6 +227,7 @@ async function showHome(auto) {
   $('hUser').textContent = PROFILE.name + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('navUser').innerHTML = `<b>${esc(PROFILE.name)}</b><span>${esc(ROLE_N[PROFILE.role] || '')}</span>`;
   $('navPm').style.display = (isPM() || ['members', 'wh', 'hist'].some(can)) ? '' : 'none'; document.querySelector('#nav [data-nav=users]').style.display = can('members') ? '' : 'none'; document.querySelector('#nav [data-nav=wh]').style.display = can('wh') ? '' : 'none';
+  if (!showHome.chat && window.Chat) { showHome.chat = 1; window.Chat.boot(); }
   $('navSched').style.display = can('cal_view') ? '' : 'none'; $('navRoles').style.display = $('navViewAs').style.display = $('navDev').style.display = PROFILE.role === 'admin' ? '' : 'none'; $('navHist').style.display = can('hist') ? '' : 'none';
   document.querySelectorAll('#nav .nproj').forEach(a => a.style.display = isStore() ? 'none' : '');
   if (isStore()) { try { PROJECTS = await rest('projects?select=id,name,status&order=name') || []; } catch (e) { } return openSched(); }
@@ -323,6 +324,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'sched') openSched(HOMEV.v === 'obj' ? HOMEV.o : '');
   else if (v === 'roles') rolesForm();
   else if (v === 'dev') openDev();
+  else if (v === 'chat') openChat();
   else if (v === 'viewas') viewAsForm();
   else if (v === 'theme') toggleDark();
   else if (v === 'design') designForm();
@@ -369,6 +371,7 @@ async function startProject(pid) {
 // ---------- projekti külgmenüü (arvuti) ja alumine riba (telefon) ----------
 const icon = n => `<svg class="ico" viewBox="0 0 24 24">${(CFG.ICONS || {})[n] || ''}</svg>`;
 const PROJECT_ACTIONS = {
+  chat: () => openChat({ project: PID }),
   plan: () => { setSide(false); closeCard(); },
   list: () => setSide(!$('side').classList.contains('open')),
   move: () => toggleMove(),
@@ -433,9 +436,10 @@ async function historyForm(pid) {
   load();
 }
 const menuItems = () => (CFG.MENU || []).filter(m => (!m.roles || m.roles.includes(PROFILE.role)) && (!m.perm || [].concat(m.perm).some(can)));
-function openDev() { if (PROFILE.role !== 'admin') return; screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('dev'); if (window.Arendus) window.Arendus.open($('sched')); else $('sched').innerHTML = '<div class="warn">Arenduse moodul ei laadinud.</div>'; }
+function openChat(o = {}) { screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('chat'); $('schedChat').innerHTML = ''; if (window.Chat) window.Chat.open($('sched'), o); else $('sched').innerHTML = '<div class="warn">Vestluse moodul ei laadinud.</div>'; }
+function openDev() { if (PROFILE.role !== 'admin') return; $('schedChat').innerHTML = ''; screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('dev'); if (window.Arendus) window.Arendus.open($('sched')); else $('sched').innerHTML = '<div class="warn">Arenduse moodul ei laadinud.</div>'; }
 function openSched(oid) { screen('home'); applyTheme(); $('home').classList.add('schedv'); setNav('sched'); if (oid) HOMEV = { v: 'obj', o: oid }; if (window.Graafik) window.Graafik.open($('sched'), oid || ''); else $('sched').innerHTML = '<div class="warn">Graafiku moodul ei laadinud.</div>'; }
-function navCount(k) { if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
+function navCount(k) { if (k === 'chat') return window.Chat && window.Chat.unread || ''; if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
 function buildPnav() {
   const o = OBJS.find(x => x.id === PROJ.object_id);
   $('pCrumb').innerHTML = `<a href="#" data-cr="obj">Objektid</a>${o ? `<i>/</i><a href="#" data-cr="o">${esc(o.name)}</a>` : ''}<i>/</i><b>${esc(PROJ.name || '')}</b>`;
@@ -567,13 +571,31 @@ function roomsTxt(d) { if (!window.Ruumid || !P || !P.rooms) return 'Ruumid ' + 
 const tenantOf = d => (P && P.tenants && d.rp != null && P.tenants[String(d.rp)]) || '';
 const rpTxt = d => d.rp ? ' · ' + (String(d.rp).toLowerCase() === 'üld' ? 'üldpind' : 'rendipind ' + esc(d.rp)) + (tenantOf(d) ? ' <b>' + esc(tenantOf(d)) + '</b>' : '') : '';
 function hayOf(d) { const r = ST[d.id] || {}; return norm([d.tag, d.rooms, ...(window.Ruumid ? window.Ruumid.roomCodes(d.rooms).map(roomName) : []), tenantOf(d), ...d.comps.map(c => c[1] + ' ' + (c[2] || '')), ...Object.values(r.act || {})].join(' ')); }
+// otsing: ainult number = ukse number täpselt, muu tekst = tähis, ruum, ruumi nimi, üürnik, tooted
+function qHit(d, q) {
+  if (/^\d+$/.test(q)) return String(d.nr) === q;
+  return hayOf(d).includes(q);
+}
+let QI = 0, QT = 0;
+function qJump(step) {
+  const q = qv(); if (!q) return;
+  const all = P.doors.filter(d => inHouse(d) && d.f != null && matches(d)).sort((a, b) => (a.f === cur ? 0 : 1) - (b.f === cur ? 0 : 1));
+  if (!all.length) { toast('Ei leitud: ' + $('q').value); return; }
+  QI = step ? (QI + 1) % all.length : 0; const d = all[QI];
+  const go = () => { setZoom(Math.max(zoom, 3)); focusMk(d.id); const m = mks.querySelector(`.mk[data-id="${CSS.escape(d.id)}"]`); if (m) { m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit'); } };
+  if (d.f !== cur) { cur = d.f; render(); setTimeout(go, 500); } else go();
+  if (all.length > 1) toast(`${QI + 1} / ${all.length}: uks ${d.nr} · Enter = järgmine`);
+}
 function matches(d) {
-  const q = qv(); if (q && !hayOf(d).includes(q)) return false;
+  const q = qv(); if (q && !qHit(d, q)) return false;
   if (!F.size) return true;
   return fdefs().some(f => F.has(f.id) && f.test(d, FX));
 }
 const ST_IC = { all: '', s0: '<i class="sic s0"></i>', s1: '<i class="sic s1"></i>', s2: '<i class="sic s2"></i>', prob: '<i class="sic pr"></i>' };
-function phCount() { const el = $('phCnt'); if (el && P) { const ds = floorDoors(), n = ds.filter(matches).length; el.textContent = anyFilter() ? `Kuvatud ${n} / ${ds.length} ust` : `${ds.length} ust`; } }
+function phCount() { const el = $('phCnt'); if (!el || !P) return; const ds = floorDoors(), n = ds.filter(matches).length;
+  const oth = qv() ? P.doors.filter(d => inHouse(d) && d.f != null && d.f !== cur && matches(d)) : [];
+  el.innerHTML = (anyFilter() ? `Kuvatud ${n} / ${ds.length} ust` : `${ds.length} ust`) + (oth.length ? ` · <a href="#" id="qOth">veel ${oth.length} teisel korrusel</a>` : '');
+  const a = $('qOth'); if (a) a.onclick = e => { e.preventDefault(); QI = -1; cur = oth[0].f; render(); setTimeout(() => qJump(1), 50); }; }
 function renderFilters() {
   const pool = P.doors.filter(d => inHouse(d)), defs = (CFG.FILTERS || []).filter(f => !f.group);
   const cnt = f => pool.filter(d => f.test(d, FX)).length;
@@ -596,19 +618,24 @@ function applyF() { renderFilters(); layout(); list(); }
 // ---------- plaan ----------
 const img = $('img'), plan = $('plan'), pb = $('pb'), mks = $('mks'), svg = $('svg');
 const fitW = () => pb.clientWidth - 2;
+// pikk vajutus märgib ukse valmis; katkeb, kui suumitakse, keritakse, liigutatakse või tuleb teine sõrm
+let HOLDX = null; const holdStop = () => { if (HOLDX) { HOLDX(); HOLDX = null; } };
+// väikseim suum: kogu plaan mahub kasti (nii laiuses kui kõrguses)
+const minZ = () => img.naturalWidth ? Math.min(1, (pb.clientHeight - 2) / (fitW() * img.naturalHeight / img.naturalWidth)) : 1;
 function setZoom(z, cx, cy) {
-  const old = zoom; zoom = Math.max(1, Math.min(8, z));
+  holdStop(); const old = zoom; zoom = Math.max(minZ(), Math.min(8, z));
   const sx = pb.scrollLeft, sy = pb.scrollTop; plan.style.width = (fitW() * zoom) + 'px';
   if (cx != null) { const k = zoom / old; pb.scrollLeft = (sx + cx) * k - cx; pb.scrollTop = (sy + cy) * k - cy; }
   layout();
 }
 $('zIn').onclick = () => setZoom(zoom * 1.4, pb.clientWidth / 2, pb.clientHeight / 2);
 $('zOut').onclick = () => setZoom(zoom / 1.4, pb.clientWidth / 2, pb.clientHeight / 2);
-$('zFit').onclick = () => { setZoom(1); pb.scrollLeft = 0; pb.scrollTop = 0; };
+$('zFit').onclick = () => { setZoom(minZ()); pb.scrollLeft = 0; pb.scrollTop = 0; };
 pb.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const r = pb.getBoundingClientRect(); setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 // kahe sõrmega suumimine telefonis
 let pinch = null;
-pb.addEventListener('touchstart', e => { if (e.touches.length === 2) { const [a, b] = e.touches; const r = pb.getBoundingClientRect(); pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom, cx: (a.clientX + b.clientX) / 2 - r.left, cy: (a.clientY + b.clientY) / 2 - r.top }; } }, { passive: true });
+pb.addEventListener('scroll', holdStop, { passive: true });
+pb.addEventListener('touchstart', e => { if (e.touches.length > 1) holdStop(); if (e.touches.length === 2) { const [a, b] = e.touches; const r = pb.getBoundingClientRect(); pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom, cx: (a.clientX + b.clientX) / 2 - r.left, cy: (a.clientY + b.clientY) / 2 - r.top }; } }, { passive: true });
 pb.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { e.preventDefault(); const [a, b] = e.touches; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const nz = pinch.z * d / pinch.d; if (Math.abs(nz - zoom) / zoom > 0.04) setZoom(nz, pinch.cx, pinch.cy); } }, { passive: false });
 pb.addEventListener('touchend', () => { pinch = null; });
 // hiirega lohistamine (pan): rulliku vajutus või vasak nupp plaani tühjal kohal
@@ -637,7 +664,7 @@ const floorDoors = () => P.doors.filter(d => d.f === cur && inHouse(d));
 function render() {
   [...$('floors').children].forEach(b => b.classList.toggle('on', b.dataset.k === cur));
   const f = P.floors.find(x => x.k === cur);
-  img.onload = () => { if (!render.done && pb.clientWidth < 900 && img.naturalWidth) { render.done = 1; zoom = Math.max(1, Math.min(8, pb.clientHeight / (fitW() * img.naturalHeight / img.naturalWidth))); } setZoom(zoom); }; fileUrlAsync(f.img).then(u => { img.src = u; }).catch(e => { $('stat').textContent = 'Plaani ei saanud laadida: ' + e.message; });
+  img.onload = () => { if (!render.done && img.naturalWidth) { render.done = 1; zoom = minZ(); } setZoom(zoom); }; fileUrlAsync(f.img).then(u => { img.src = u; }).catch(e => { $('stat').textContent = 'Plaani ei saanud laadida: ' + e.message; });
   renderFilters(); list(); stat();
 }
 function stat() {
@@ -696,7 +723,8 @@ function layout() {
 }
 
 // ---------- nimekiri ----------
-$('q').oninput = () => applyF();
+$('q').oninput = () => { applyF(); clearTimeout(QT); QT = setTimeout(() => { const q = qv(); if (q && P.doors.filter(d => inHouse(d) && d.f != null && matches(d)).length === 1) qJump(0); }, 450); };
+$('q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); qJump(1); } };
 function list() {
   if (!P) return;
   const col = ['#d32f2f', '#f9a825', '#2e7d32'], af = anyFilter();
@@ -715,8 +743,10 @@ function holdify(el, id, tap) {
   let t = null, fired = false, moved = false, sx = 0, sy = 0;
   const cancel = () => { clearTimeout(t); t = null; el.classList.remove('hold'); };
   el.addEventListener('pointerdown', e => {
-    if (e.button > 0) return; fired = moved = false; sx = e.clientX; sy = e.clientY;
-    const hc = setTimeout(() => { if (t) el.classList.add('hold'); }, 180); t = setTimeout(() => { fired = true; clearTimeout(hc); cancel(); quickDone(id); }, 1500);
+    if (e.button > 0 || pinch || (e.pointerType === 'touch' && !e.isPrimary)) return; fired = moved = false; sx = e.clientX; sy = e.clientY;
+    HOLDX = () => { moved = true; cancel(); };
+    const hc = setTimeout(() => { if (t) el.classList.add('hold'); }, 180);
+    t = setTimeout(() => { const ok = el.isConnected && !pinch && !moved; clearTimeout(hc); cancel(); HOLDX = null; if (ok) { fired = true; quickDone(id); } }, 1500);
   });
   el.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; cancel(); } });
   el.addEventListener('pointerup', () => { const was = !!t; cancel(); if (!fired && !moved && was) tap(); });
@@ -1453,7 +1483,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
+window.LP = { openChat, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {

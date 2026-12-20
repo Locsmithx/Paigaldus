@@ -77,6 +77,7 @@ window.LP_CFG = {
     { id: 'cal', label: 'Kalender ja päevaraport', icon: 'cal', act: 'cal' },
     { id: 'tab', label: 'Paigaldused (tabel)', icon: 'chart', act: 'tab' },
     { id: 'sched', label: 'Tööaeg ja graafik', icon: 'week', act: 'sched', perm: 'cal_view' },
+    { id: 'chat', label: 'Vestlus', icon: 'chat', act: 'chat', count: 'chat' },
     { sec: 'Projektijuht' },
     { id: 'pick', label: 'Komplekteerimine', icon: 'layers', act: 'pick', perm: ['pick', 'pick_send'] },
     { id: 'act', label: 'Akt', icon: 'doc', act: 'act', perm: 'act' },
@@ -88,6 +89,7 @@ window.LP_CFG = {
   ],
 
   ICONS: {
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     map: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     front: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
