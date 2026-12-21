@@ -11,7 +11,7 @@ const I = {
   file: SVG('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>'), mute: SVG('<path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/>'), addu: SVG('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>'),
 };
 const KI = { dm: I.user, group: I.users, project: I.proj, cal: I.cal };
-const S = { el: null, rooms: [], users: null, cur: null, msgs: [], last: 0, t: 0, lt: 0, q: '', embed: null, unread: 0, files: {} };
+const S = { reads: [], el: null, rooms: [], users: null, cur: null, msgs: [], last: 0, t: 0, lt: 0, q: '', embed: null, unread: 0, files: {} };
 const me = () => (L().PROFILE || {}).user_id;
 const now = () => new Date().toISOString();
 const hm = d => new Date(d).toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' });
@@ -20,6 +20,10 @@ const ago = d => { const x = new Date(d), t = new Date(); return x.toDateString(
 // profiilipilt või initsiaalid
 const ini = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 function av(uid, sz = 32) { const u = (S.users || []).find(x => x.user_id === uid) || {}; return u.avatar ? `<img class="chav" src="${u.avatar}" alt="" style="width:${sz}px;height:${sz}px">` : `<span class="chav" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px">${esc(ini(u.name))}</span>`; }
+// iga inimese nimi oma värviga (grupivestluses lihtsam jälgida)
+const NC = ['#1565c0', '#2e7d32', '#ad1457', '#ef6c00', '#6a1b9a', '#00838f', '#5d4037', '#c62828'];
+const nameColor = uid => { let h = 0; for (const c of String(uid || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return NC[h % NC.length]; };
+const EDIT_MS = 10 * 60000; // oma sõnumit saab muuta 10 minutit (sama piir on andmebaasis)
 const dmOther = r => r.kind === 'dm' && r.ref ? r.ref.split(':').find(x => x !== me()) : null;
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
 
@@ -27,6 +31,8 @@ const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" targe
 async function rooms() { S.rooms = await L().rpc('chat_list', {}) || []; S.unread = S.rooms.reduce((n, r) => n + (r.muted ? 0 : r.unread), 0); badge(); return S.rooms; }
 async function users() { if (!S.users) S.users = await L().rpc('chat_users', {}) || []; return S.users; }
 async function ensure(o) { if (o.room) return o.room; if (o.project) return L().rpc('chat_project', { pid: o.project }); if (o.cal) return L().rpc('chat_cal', { cid: o.cal }); if (o.dm) return L().rpc('chat_dm', { other: o.dm }); return null; }
+// liikmete lugemisaeg (chat_members.last_read) – „nähtud“ silma jaoks
+async function loadReads(rid) { try { S.reads = (await L().rest(`chat_members?select=user_id,last_read&room_id=eq.${rid}`)) || []; } catch (e) { S.reads = []; } }
 async function loadMsgs(rid, before) {
   const q = `chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted&room_id=eq.${rid}${before ? '&id=lt.' + before : ''}&order=id.desc&limit=60`;
   return ((await L().rest(q)) || []).reverse();
@@ -80,11 +86,39 @@ function msgsH() {
     if (m.kind === 'sys') { h += `<div class="chsys">${linkify(m.body || '')} <small>${hm(m.created_at)}</small></div>`; pu = ''; continue; }
     const t = new Date(m.created_at).getTime(), cont = pu === m.user_id && t - pt < 5 * 60000; pu = m.user_id; pt = t;
     const fl = (m.files || []).map(f => /^image\//.test(f.type) ? `<img class="chimg" data-f="${esc(f.path)}" alt="${esc(f.name)}">` : `<a class="chfile" href="#" data-f="${esc(f.path)}" data-n="${esc(f.name)}">${I.file}<span>${esc(f.name)}</span></a>`).join('');
-    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : av(m.user_id, 32)}<div class="chmb">${cont ? '' : `<div class="chh"><b>${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb">${linkify(m.body)}</div>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}`}</div></div>`;
+    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : av(m.user_id, 32)}<div class="chmb">${cont ? '' : `<div class="chh"><b style="color:${nameColor(m.user_id)}">${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb" data-m="${m.id}" title="${hm(m.created_at)}">${linkify(m.body)}${m.edited_at ? ' <small class="ched">(muudetud)</small>' : ''}</div>` : ''}${m.user_id === me() && m.body && Date.now() - new Date(m.created_at).getTime() < EDIT_MS ? `<button class="chedb" data-cedit="${m.id}" title="Muuda (10 min jooksul)">✎ Muuda</button>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}`}</div></div>`;
   }
-  return h || '<div class="chempty">Siin pole veel sõnumeid. Kirjuta esimene.</div>';
+  return (h ? h + seenH() : '') || '<div class="chempty">Siin pole veel sõnumeid. Kirjuta esimene.</div>';
+}
+const EYE = '<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+// minu viimane sõnum: kes on seda näinud (DM-is silm, grupis silm + arv; klikk näitab nimesid)
+function seenInfo() {
+  const mine = [...S.msgs].reverse().find(m => m.user_id === me() && !m.deleted); if (!mine) return null;
+  const t = new Date(mine.created_at).getTime(), others = S.reads.filter(r => r.user_id !== me());
+  const seen = others.filter(r => new Date(r.last_read).getTime() >= t), not = others.filter(r => new Date(r.last_read).getTime() < t);
+  return { mine, seen, not, last: S.msgs[S.msgs.length - 1] === mine };
+}
+function seenH() {
+  const i = seenInfo(); if (!i || !i.last || !i.seen.length) return '';
+  return `<div class="chseen"><button id="chSeen" title="Kes on näinud">${EYE}${i.not.length || i.seen.length > 1 ? `<span>${i.seen.length}</span>` : ''}</button></div>`;
+}
+function seenPop(btn) {
+  const i = seenInfo(); if (!i) return; const U = Object.fromEntries((S.users || []).map(u => [u.user_id, u.name]));
+  const when = r => { const d = new Date(r.last_read); return d.toDateString() === new Date().toDateString() ? hm(d) : d.toLocaleDateString('et-EE', { day: 'numeric', month: 'numeric' }) + ' ' + hm(d); };
+  L().modal(`<h2>Sõnumit on näinud</h2><div class="sub">${esc((i.mine.body || 'Fail').slice(0, 80))}</div><div class="pkl">${i.seen.map(r => `<div class="pki">${av(r.user_id, 26)}<span>${esc(U[r.user_id] || '')}</span><small>${when(r)}</small></div>`).join('')}${i.not.map(r => `<div class="pki nseen">${av(r.user_id, 26)}<span>${esc(U[r.user_id] || '')}</span><small>pole veel näinud</small></div>`).join('')}</div><div class="act"><button data-close>Sulge</button></div>`);
+}
+function bindEdit(box) {
+  const sb = box.querySelector('#chSeen'); if (sb) sb.onclick = () => seenPop(sb);
+  box.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.cedit, m = S.msgs.find(x => x.id === id), bub = box.querySelector(`.chb[data-m="${id}"]`); if (!m || !bub) return;
+    bub.outerHTML = `<div class="chedit" data-ed="${id}"><textarea rows="2">${esc(m.body || '')}</textarea><div><button data-c>Katkesta</button><button class="okb" data-s>Salvesta</button></div></div>`; b.remove();
+    const w = box.querySelector(`[data-ed="${id}"]`), ta = w.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    w.querySelector('[data-c]').onclick = () => { box.innerHTML = msgsH(); bindFiles(box); };
+    w.querySelector('[data-s]').onclick = async () => { const t = ta.value.trim(); if (!t) return; try { const r = await L().rest(`chat_msgs?id=eq.${id}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ body: t, edited_at: now() }) }); if (!r || !r.length) throw new Error('Muuta saab ainult 10 minutit pärast saatmist'); Object.assign(m, r[0]); } catch (e) { L().toast(e.message); } box.innerHTML = msgsH(); bindFiles(box); };
+  });
 }
 function bindFiles(box) {
+  bindEdit(box);
   box.querySelectorAll('img.chimg[data-f]').forEach(im => fileUrl(im.dataset.f).then(u => { im.src = u; im.onclick = () => window.open(u, '_blank'); }).catch(() => { im.alt = 'Pilti ei saanud'; }));
   box.querySelectorAll('a.chfile').forEach(a => a.onclick = async e => { e.preventDefault(); try { const u = await fileUrl(a.dataset.f); const x = document.createElement('a'); x.href = u; x.download = a.dataset.n; x.click(); } catch (er) { L().toast(er.message); } });
 }
@@ -92,18 +126,24 @@ function roomH(r, compact) {
   return `<div class="chrh">${compact ? '' : `<button class="chbk" id="chBk" title="Tagasi">${I.back}</button>`}${dmOther(r) ? av(dmOther(r), 32) : `<span class="chk">${KI[r.kind] || ''}</span>`}<div class="chrt"><b>${esc(r.title)}</b><small>${r.members} liiget</small></div><span class="sp"></span>
     ${r.kind === 'group' ? `<button class="chib" id="chAdd" title="Lisa inimesi">${I.addu}</button>` : ''}<button class="chib${r.muted ? ' on' : ''}" id="chMute" title="${r.muted ? 'Vaigistatud – vajuta, et teavitused tagasi lülitada' : 'Vaigista selle vestluse teavitused'}">${r.muted ? I.mute : I.bell}</button></div>
     <div class="chbox" id="chBox">${S.msgs.length >= 60 ? '<button class="chmore" id="chMore">Laadi vanemad</button>' : ''}${msgsH()}</div>
-    <div class="chin"><label class="chib" title="Lisa pilt või fail">${I.clip}<input type="file" id="chF" multiple hidden></label><div class="chta"><div class="chpend" id="chPend"></div><textarea id="chT" rows="1" placeholder="Kirjuta sõnum…"></textarea></div><button class="chsend" id="chS" title="Saada">${I.send}</button></div>`;
+    <div class="chin"><label class="chib" title="Lisa pilt või fail">${I.clip}<input type="file" id="chF" multiple hidden></label><div class="chta"><div class="chpend" id="chPend"></div><textarea id="chT" rows="1" placeholder="Kirjuta sõnum… (pildi saad ka kleepida Ctrl+V)"></textarea></div><button class="chsend" id="chS" title="Saada">${I.send}</button></div>`;
 }
 async function openRoom(rid, host, compact) {
-  S.cur = rid; S.msgs = await loadMsgs(rid); S.last = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
+  S.cur = rid; [S.msgs] = await Promise.all([loadMsgs(rid), loadReads(rid)]); S.last = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
   let r = S.rooms.find(x => x.room_id === rid); if (!r) { await rooms(); r = S.rooms.find(x => x.room_id === rid); } if (!r) { host.innerHTML = '<div class="chempty">Vestlust ei leitud.</div>'; return; }
   await users(); host.innerHTML = roomH(r, compact); host.classList.add('chopen');
   const box = host.querySelector('#chBox'), ta = host.querySelector('#chT'), fi = host.querySelector('#chF'); let pend = [];
   const scroll = () => { box.scrollTop = box.scrollHeight; }; scroll(); bindFiles(box); setTimeout(scroll, 300);
-  const showPend = () => { host.querySelector('#chPend').innerHTML = pend.map((f, i) => `<span class="chpf">${esc(f.name)}<button data-x="${i}">✕</button></span>`).join(''); host.querySelectorAll('#chPend [data-x]').forEach(b => b.onclick = () => { pend.splice(+b.dataset.x, 1); showPend(); }); };
+  const showPend = () => { host.querySelector('#chPend').innerHTML = pend.map((f, i) => `<span class="chpf">${/^image\//.test(f.type) ? `<img src="${URL.createObjectURL(f)}" alt="">` : ''}${esc(f.name)}<button data-x="${i}">✕</button></span>`).join(''); host.querySelectorAll('#chPend [data-x]').forEach(b => b.onclick = () => { pend.splice(+b.dataset.x, 1); showPend(); }); };
   fi.onchange = () => { pend = pend.concat([...fi.files]); fi.value = ''; showPend(); };
+  // kuvatõmmise kleepimine (Ctrl+V) ja failide lohistamine vestlusesse
+  const named = f => f.name && f.name !== 'image.png' ? f : new File([f], 'kuvatõmmis ' + new Date().toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') + '.png', { type: f.type || 'image/png' });
+  ta.addEventListener('paste', e => { const fs = [...(e.clipboardData || {}).items || []].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean); if (!fs.length) return; e.preventDefault(); pend = pend.concat(fs.map(named)); showPend(); });
+  host.addEventListener('dragover', e => { e.preventDefault(); host.classList.add('chdrop'); });
+  host.addEventListener('dragleave', e => { if (!host.contains(e.relatedTarget)) host.classList.remove('chdrop'); });
+  host.addEventListener('drop', e => { e.preventDefault(); host.classList.remove('chdrop'); const fs = [...(e.dataTransfer || {}).files || []]; if (fs.length) { pend = pend.concat(fs); showPend(); ta.focus(); } });
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; };
-  const go = async () => { const t = ta.value.trim(); if (!t && !pend.length) return; const b = host.querySelector('#chS'); b.disabled = true; try { await send(rid, t, pend); ta.value = ''; ta.style.height = ''; pend = []; showPend(); await poll(); } catch (e) { L().toast('Viga: ' + e.message); } b.disabled = false; ta.focus(); };
+  const go = async () => { const t = ta.value.trim(); if (!t && !pend.length) return; const b = host.querySelector('#chS'); b.disabled = true; try { await send(rid, t, pend); ta.value = ''; ta.style.height = ''; pend = []; showPend(); await poll(); if (!compact && S.el) rooms().then(() => { const li = S.el.querySelector('#chList'); if (li) { li.innerHTML = listH(); bindList(); } }).catch(() => { }); } catch (e) { L().toast('Viga: ' + e.message); } b.disabled = false; ta.focus(); };
   host.querySelector('#chS').onclick = go; ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); go(); } };
   const bk = host.querySelector('#chBk'); if (bk) bk.onclick = () => { S.cur = null; S.el && S.el.querySelector('.chw').classList.remove('inroom'); };
   const mu = host.querySelector('#chMute'); mu.onclick = async () => { try { await L().rest(`chat_members?room_id=eq.${rid}&user_id=eq.${me()}`, { method: 'PATCH', body: JSON.stringify({ muted: !r.muted }) }); r.muted = !r.muted; openRoom(rid, host, compact); } catch (e) { L().toast('Viga: ' + e.message); } };
@@ -115,7 +155,14 @@ async function openRoom(rid, host, compact) {
 async function poll() {
   const host = S.embed && S.embed.isConnected && S.embedRoom === S.cur ? S.embed : S.el && S.el.isConnected ? S.el.querySelector('#chRoom') : null;
   if (!S.cur || !host) return;
-  const nw = ((await L().rest(`chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted&room_id=eq.${S.cur}&id=gt.${S.last}&order=id`)) || []);
+  const prevSeen = JSON.stringify(S.reads); await loadReads(S.cur);
+  if (JSON.stringify(S.reads) !== prevSeen) { const bx = host.querySelector('#chBox'); const old = bx.querySelector('.chseen'); const nh = seenH(); if (!host.querySelector('.chedit')) { if (old) old.outerHTML = nh || ''; else if (nh) { bx.insertAdjacentHTML('beforeend', nh); } bindEdit(bx); } }
+  const since = S.since || now(); S.since = new Date(Date.now() - 5000).toISOString();
+  const [nw, ed] = await Promise.all([L().rest(`chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted&room_id=eq.${S.cur}&id=gt.${S.last}&order=id`).then(x => x || []),
+    L().rest(`chat_msgs?select=id,body,edited_at,deleted&room_id=eq.${S.cur}&edited_at=gt.${encodeURIComponent(since)}&id=lte.${S.last}`).then(x => x || []).catch(() => [])]);
+  // teiste muudetud sõnumid
+  let ch = false; ed.forEach(e => { const m = S.msgs.find(x => x.id === e.id); if (m && (m.body !== e.body || m.deleted !== e.deleted)) { Object.assign(m, e); ch = true; } });
+  if (ch && !nw.length && !host.querySelector('.chedit')) { const bx = host.querySelector('#chBox'); const st = bx.scrollTop; bx.innerHTML = msgsH(); bindFiles(bx); bx.scrollTop = st; }
   if (!nw.length) return; const box = host.querySelector('#chBox'); const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   S.msgs = S.msgs.concat(nw); S.last = nw[nw.length - 1].id; box.innerHTML = msgsH(); bindFiles(box); if (atEnd || nw.some(m => m.user_id === me())) box.scrollTop = box.scrollHeight; markRead(S.cur);
 }

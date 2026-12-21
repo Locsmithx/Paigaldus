@@ -27,6 +27,9 @@ window.LP_CFG = {
     { id: 'pass1', g: 'pass', kv: ['Läbipääs', '1p'], label: 'Läbipääs 1p', color: '#eab308', dark: true, test: d => d.pass === 1, hideEmpty: true },
     { id: 'pass2', g: 'pass', kv: ['Läbipääs', '2p'], label: 'Läbipääs 2p', color: '#f97316', test: d => d.pass === 2, hideEmpty: true },
     { id: 'prob', label: 'Probleem', color: '#8e24aa', test: (d, x) => x.diff(d) },
+    // kiirnupud otsingu kõrval (quick): märkusega / piltidega uksed
+    { id: 'note', quick: 1, label: 'Märkuse või probleemiga', icon: '<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6M8 8h8M8 12h5"/>', test: (d, x) => x.note(d) },
+    { id: 'photo', quick: 1, label: 'Piltidega', icon: '<path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>', test: (d, x) => x.photo(d) },
     { id: 'mine', kv: ['Vastutaja', 'mina'], label: 'Minu uksed', color: '#0e7490', test: (d, x) => x.mine(d), noCount: false },
     { group: 'tone' },
     { id: 'hobe', g: 'tone', kv: ['Toon', 'roostevaba'], label: 'Roostevaba', color: '#9ca3af', dark: true, test: (d, x) => x.tone(d) === 'hobe', hideEmpty: true },

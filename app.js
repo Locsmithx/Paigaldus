@@ -564,7 +564,9 @@ function toneOf(d) {
   const t = ((CFG.TONES || []).find(t => t.re.test(src)) || {}).id || '';
   toneCache.set(d, t); return t;
 }
-const FX = { state: d => state(d), isFront, diff: d => diff(d), mine: isMine, tone: toneOf };
+const FX = { state: d => state(d), isFront, diff: d => diff(d), mine: isMine, tone: toneOf,
+  note: d => { const r = ST[d.id]; return !!(r && ((r.note || '').trim() || (r.prob || '').trim())); },
+  photo: d => { const r = ST[d.id]; return !!(r && r.photos && r.photos.length); } };
 const fdefs = () => (CFG.FILTERS || []).filter(f => f.id);
 // ruuminimed (plaani PDF-ist) ja üürnikud projekti failis project.json: P.rooms {kood: {n, a}}, P.tenants {rendipind: nimi}
 const roomName = c => { if (!c || !P || !P.rooms || !window.Ruumid) return ''; const r = P.rooms[window.Ruumid.key(c)]; return r ? r.n + (r.a ? ' ' + String(r.a).replace('.', ',') + ' m²' : '') : ''; };
@@ -603,7 +605,10 @@ function renderFilters() {
   const st = defs.filter(f => f.g === 'st');
   $('phSt').innerHTML = `<button class="stb${anyFilter() ? '' : ' on'}" data-st="" title="Eemalda filtrid">Kõik <b>${pool.length}</b></button>` + st.map(f => `<button class="stb${F.has(f.id) ? ' on' : ''}" data-st="${esc(f.id)}">${ST_IC[f.id] || ''}${esc(f.label)} <b>${cnt(f)}</b></button>`).join('');
   $('phSt').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const k = b.dataset.st; if (!k) { F.clear(); $('q').value = ''; } else F.has(k) ? F.delete(k) : F.add(k); applyF(); });
-  const ex = defs.filter(f => f.g !== 'st'), on = ex.filter(f => F.has(f.id)), off = ex.filter(f => !F.has(f.id) && !(f.hideEmpty && !cnt(f)));
+  const qk = defs.filter(f => f.quick);
+  $('qBtns').innerHTML = qk.map(f => { const n = cnt(f); return `<button class="qb${F.has(f.id) ? ' on' : ''}" data-qf="${esc(f.id)}" title="${esc(f.label)} (${n})"><svg class="ico" viewBox="0 0 24 24">${f.icon}</svg>${n ? `<i>${n}</i>` : ''}</button>`; }).join('');
+  $('qBtns').querySelectorAll('[data-qf]').forEach(b => b.onclick = () => { const k = b.dataset.qf; F.has(k) ? F.delete(k) : F.add(k); applyF(); });
+  const ex = defs.filter(f => f.g !== 'st' && !f.quick), on = ex.filter(f => F.has(f.id)), off = ex.filter(f => !F.has(f.id) && !(f.hideEmpty && !cnt(f)));
   const kv = f => f.kv ? `${esc(f.kv[0])}: <b>${esc(f.kv[1])}</b>` : `<b>${esc(f.label)}</b>`;
   $('fbar').innerHTML = on.map(f => `<span class="fkc">${kv(f)}<button class="fkx" data-x="${esc(f.id)}" title="Eemalda">✕</button></span>`).join('') +
     (off.length ? `<span class="fadd"><button class="fab" id="fAdd">+ Filter</button><div class="fdd" id="fDd">${off.map(f => `<button data-f="${esc(f.id)}"><span>${esc(f.kv ? f.kv[0] + ': ' + f.kv[1] : f.label)}</span><b>${cnt(f)}</b></button>`).join('')}</div></span>` : '');
@@ -772,7 +777,10 @@ function focusMk(id) { const d = byId[id]; if (!d || d.f !== cur) return; pb.scr
 
 // ---------- ukse kaart ----------
 $('dlg').onclick = e => { if (e.target === $('dlg')) closeCard(); };
-function closeCard() { $('dlg').classList.remove('open', 'side'); document.body.classList.remove('cardopen'); selId = null; renderFilters(); layout(); list(); stat(); }
+// telefoni „tagasi“ sulgeb ukse kaardi (ja akna), mitte ei lahku projektist
+let POPC = false;
+window.addEventListener('popstate', () => { if ($('dlg2') && $('dlg2').classList.contains('open')) { $('dlg2').classList.remove('open'); if ($('dlg').classList.contains('open')) history.pushState({ lpcard: 1 }, ''); return; } if ($('dlg').classList.contains('open')) { POPC = true; closeCard(); POPC = false; } });
+function closeCard() { if (!POPC && history.state && history.state.lpcard) history.back(); $('dlg').classList.remove('open', 'side'); document.body.classList.remove('cardopen'); selId = null; renderFilters(); layout(); list(); stat(); }
 const blobCache = {};
 const photoSrc = p => p.startsWith('data:') ? p : (blobCache[p] || '');
 async function loadPhoto(p) {
@@ -780,7 +788,15 @@ async function loadPhoto(p) {
   try { const r = await sbFetch('/storage/v1/object/authenticated/photos/' + p.replace(/^sb:/, '')); blobCache[p] = URL.createObjectURL(await r.blob()); } catch (e) { }
 }
 const unlocked = {};
+// kui lehte on telefonis sõrmedega suurendatud, too vaade tagasi tavasuurusesse, et kaart mahuks ekraanile
+function resetPageZoom() {
+  const vv = window.visualViewport; if (!vv || vv.scale <= 1.01) return;
+  const m = document.querySelector('meta[name=viewport]'), old = m.content;
+  m.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover'; setTimeout(() => { m.content = old; }, 500);
+}
 function openCard(id) {
+  resetPageZoom();
+  if (!(history.state && history.state.lpcard)) history.pushState({ lpcard: 1 }, '');
   selId = id; const d = byId[id]; const r = ST[id] || { inst: {}, act: {}, photos: [] };
   const locked = state(d) === 2 && !unlocked[id], dis = locked ? ' disabled' : '';
   const q = qv(), hit = v => q && norm(v).includes(q);
