@@ -66,11 +66,12 @@ window.LP_CFG = {
     { id: 'wh', label: 'Laod (laoaadressid)' },
     { id: 'pset', label: 'Projekti seaded', hint: 'loob projekti, laeb plaani, muudab andmeid, arhiveerib' },
     { id: 'obj_edit', label: 'Muudab objektide pilte' },
+    { id: 'diary', label: 'Näeb projekti päevikut', hint: 'plaani all: vestlus, uste märkused, probleemid ja fotod' },
     { id: 'hist', label: 'Muudatuste ajalugu ja taastamine' },
     { id: 'hist_acted', label: 'Taastab ajaloost ka akteeritud uksi' },
   ],
   // kui õiguste tabelit pole veel andmebaasis (v8 SQL käivitamata)
-  PERM_DEFAULTS: { pm: ['cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
+  PERM_DEFAULTS: { pm: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
 
   MENU: [
     { sec: 'Projekt' },
@@ -120,3 +121,8 @@ window.LP_CFG = {
     week: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/>',
   },
 };
+
+// Avalehe tähtpäevapildid (kuvatakse objektikaartide all). from/to = 'KK-PP', üle aastavahetuse lubatud.
+window.GREETINGS = [
+  { id: 'joulud-uusaasta', from: '12-20', to: '01-06', img: 'tervitus-uusaasta.jpg', alt: 'Võti uude aastasse – LukuExpert' },
+];

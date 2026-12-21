@@ -4,6 +4,7 @@
 const L = () => window.LP, esc = s => L().esc(s);
 const SVG = p => `<svg class="ico" viewBox="0 0 24 24">${p}</svg>`;
 const I = {
+  book: SVG('<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 4v16"/>'),
   plus: SVG('<path d="M12 5v14M5 12h14"/>'), send: SVG('<path d="M4 12l16-8-6 16-2-7z"/>'), clip: SVG('<path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>'),
   bell: SVG('<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'), belloff: SVG('<path d="M6 16v-5a6 6 0 0 1 9-5.2M18 11v5l2 2H6M10 21h4M3 3l18 18"/>'),
   back: SVG('<path d="M15 18l-6-6 6-6"/>'), user: SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), users: SVG('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>'),
@@ -34,7 +35,7 @@ async function ensure(o) { if (o.room) return o.room; if (o.project) return L().
 // liikmete lugemisaeg (chat_members.last_read) – „nähtud“ silma jaoks
 async function loadReads(rid) { try { S.reads = (await L().rest(`chat_members?select=user_id,last_read&room_id=eq.${rid}`)) || []; } catch (e) { S.reads = []; } }
 async function loadMsgs(rid, before) {
-  const q = `chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted&room_id=eq.${rid}${before ? '&id=lt.' + before : ''}&order=id.desc&limit=60`;
+  const q = `chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted,diary&room_id=eq.${rid}${before ? '&id=lt.' + before : ''}&order=id.desc&limit=60`;
   return ((await L().rest(q)) || []).reverse();
 }
 async function markRead(rid) { if (L().viewAs) return; try { await L().rest(`chat_members?room_id=eq.${rid}&user_id=eq.${me()}`, { method: 'PATCH', body: JSON.stringify({ last_read: now() }) }); } catch (e) { } const r = S.rooms.find(x => x.room_id === rid); if (r) { r.unread = 0; S.unread = S.rooms.reduce((n, x) => n + (x.muted ? 0 : x.unread), 0); badge(); } }
@@ -80,13 +81,14 @@ function listH() {
   return rs.map(r => `<button class="chri${S.cur === r.room_id ? ' on' : ''}${r.unread && !r.muted ? ' un' : ''}" data-r="${r.room_id}">${dmOther(r) ? av(dmOther(r), 32) : `<span class="chk">${KI[r.kind] || ''}</span>`}<span class="chm"><span class="cht"><b>${esc(r.title)}</b><small>${r.last_txt ? esc(ago(r.last_at)) : ''}</small></span><span class="chs">${esc(r.last_txt || 'Sõnumeid pole')}</span></span>${r.unread && !r.muted ? `<i class="chu">${r.unread}</i>` : ''}</button>`).join('') || '<div class="chempty">Vestlusi pole. Alusta nupust „Uus“.</div>';
 }
 function msgsH() {
+  const rm = (S.rooms || []).find(x => x.room_id === S.cur), dyOk = !!rm && rm.kind === 'project' && L().can && L().can('diary');
   const U = Object.fromEntries((S.users || []).map(u => [u.user_id, u.name])); let h = '', pd = '', pu = '', pt = 0;
   for (const m of S.msgs) {
     const d = new Date(m.created_at).toDateString(); if (d !== pd) { h += `<div class="chday"><span>${esc(dlabel(m.created_at))}</span></div>`; pd = d; pu = ''; }
     if (m.kind === 'sys') { h += `<div class="chsys">${linkify(m.body || '')} <small>${hm(m.created_at)}</small></div>`; pu = ''; continue; }
     const t = new Date(m.created_at).getTime(), cont = pu === m.user_id && t - pt < 5 * 60000; pu = m.user_id; pt = t;
     const fl = (m.files || []).map(f => /^image\//.test(f.type) ? `<img class="chimg" data-f="${esc(f.path)}" alt="${esc(f.name)}">` : `<a class="chfile" href="#" data-f="${esc(f.path)}" data-n="${esc(f.name)}">${I.file}<span>${esc(f.name)}</span></a>`).join('');
-    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : av(m.user_id, 32)}<div class="chmb">${cont ? '' : `<div class="chh"><b style="color:${nameColor(m.user_id)}">${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb" data-m="${m.id}" title="${hm(m.created_at)}">${linkify(m.body)}${m.edited_at ? ' <small class="ched">(muudetud)</small>' : ''}</div>` : ''}${m.user_id === me() && m.body && Date.now() - new Date(m.created_at).getTime() < EDIT_MS ? `<button class="chedb" data-cedit="${m.id}" title="Muuda (10 min jooksul)">✎ Muuda</button>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}`}</div></div>`;
+    h += `<div class="chmsg${cont ? ' cont' : ''}${m.user_id === me() ? ' mine' : ''}">${cont ? '' : av(m.user_id, 32)}<div class="chmb">${cont ? '' : `<div class="chh"><b style="color:${nameColor(m.user_id)}">${esc(U[m.user_id] || 'Endine kasutaja')}</b><small>${hm(m.created_at)}</small></div>`}${m.deleted ? '<div class="chb del">Sõnum kustutatud</div>' : `${m.body ? `<div class="chb" data-m="${m.id}" title="${hm(m.created_at)}">${linkify(m.body)}${m.edited_at ? ' <small class="ched">(muudetud)</small>' : ''}</div>` : ''}${m.user_id === me() && m.body && Date.now() - new Date(m.created_at).getTime() < EDIT_MS ? `<button class="chedb" data-cedit="${m.id}" title="Muuda (10 min jooksul)">✎ Muuda</button>` : ''}${fl ? `<div class="chfl">${fl}</div>` : ''}${dyOk ? `<button class="chdyb${m.diary ? ' on' : ''}" data-cdy="${m.id}" title="${m.diary ? 'Eemalda projekti päevikust' : 'Lisa projekti päevikusse'}">${I.book}${m.diary ? 'Päevikus' : 'Päevikusse'}</button>` : ''}`}</div></div>`;
   }
   return (h ? h + seenH() : '') || '<div class="chempty">Siin pole veel sõnumeid. Kirjuta esimene.</div>';
 }
@@ -108,6 +110,11 @@ function seenPop(btn) {
   L().modal(`<h2>Sõnumit on näinud</h2><div class="sub">${esc((i.mine.body || 'Fail').slice(0, 80))}</div><div class="pkl">${i.seen.map(r => `<div class="pki">${av(r.user_id, 26)}<span>${esc(U[r.user_id] || '')}</span><small>${when(r)}</small></div>`).join('')}${i.not.map(r => `<div class="pki nseen">${av(r.user_id, 26)}<span>${esc(U[r.user_id] || '')}</span><small>pole veel näinud</small></div>`).join('')}</div><div class="act"><button data-close>Sulge</button></div>`);
 }
 function bindEdit(box) {
+  box.querySelectorAll('[data-cdy]').forEach(b => b.onclick = async () => {
+    const id = +b.dataset.cdy, m = S.msgs.find(x => x.id === id); if (!m) return;
+    try { m.diary = await L().rpc('chat_diary', { mid: id, on_: !m.diary }); } catch (e) { return L().toast('Ei õnnestunud: ' + e.message); }
+    box.innerHTML = msgsH(); bindFiles(box); L().toast(m.diary ? 'Lisatud projekti päevikusse' : 'Eemaldatud päevikust');
+  });
   const sb = box.querySelector('#chSeen'); if (sb) sb.onclick = () => seenPop(sb);
   box.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => {
     const id = +b.dataset.cedit, m = S.msgs.find(x => x.id === id), bub = box.querySelector(`.chb[data-m="${id}"]`); if (!m || !bub) return;
@@ -158,7 +165,7 @@ async function poll() {
   const prevSeen = JSON.stringify(S.reads); await loadReads(S.cur);
   if (JSON.stringify(S.reads) !== prevSeen) { const bx = host.querySelector('#chBox'); const old = bx.querySelector('.chseen'); const nh = seenH(); if (!host.querySelector('.chedit')) { if (old) old.outerHTML = nh || ''; else if (nh) { bx.insertAdjacentHTML('beforeend', nh); } bindEdit(bx); } }
   const since = S.since || now(); S.since = new Date(Date.now() - 5000).toISOString();
-  const [nw, ed] = await Promise.all([L().rest(`chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted&room_id=eq.${S.cur}&id=gt.${S.last}&order=id`).then(x => x || []),
+  const [nw, ed] = await Promise.all([L().rest(`chat_msgs?select=id,user_id,kind,body,files,created_at,edited_at,deleted,diary&room_id=eq.${S.cur}&id=gt.${S.last}&order=id`).then(x => x || []),
     L().rest(`chat_msgs?select=id,body,edited_at,deleted&room_id=eq.${S.cur}&edited_at=gt.${encodeURIComponent(since)}&id=lte.${S.last}`).then(x => x || []).catch(() => [])]);
   // teiste muudetud sõnumid
   let ch = false; ed.forEach(e => { const m = S.msgs.find(x => x.id === e.id); if (m && (m.body !== e.body || m.deleted !== e.deleted)) { Object.assign(m, e); ch = true; } });

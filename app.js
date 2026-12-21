@@ -249,7 +249,17 @@ function projCard(p) {
   const doors = g.doors ? `${g.doors_done} / ${g.doors} ust valmis` : (p.door_count ? p.door_count + ' ust' : '');
   return `<div class="pcard${p.status === 'archived' ? ' arch' : ''}" data-p="${esc(p.id)}"><div class="pc1"><h3>${esc(p.name)}</h3><div class="r">${esc(p.address || '')}</div><div class="r">${esc(doors)}${p.status === 'archived' ? ' · arhiveeritud' : ''}</div>${isPM() ? `<div class="r">${[p.ladu && 'ladu ' + esc(p.ladu), p.offer_no && 'pakkumine ' + esc(p.offer_no)].filter(Boolean).join(' · ')}</div>` : ''}${miss.length ? `<div class="pmiss">Puudu: ${miss.join(', ')}</div>` : ''}<div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(g.comp ? pc : null, 52)}</div>`;
 }
+// Tähtpäevade tervitus avalehel (config GREETINGS: from/to 'MM-DD', img, alt)
+function greetToday(d = new Date()) {
+  const md = x => String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'), t = md(d);
+  return (window.GREETINGS || []).find(g => g.from <= g.to ? (t >= g.from && t <= g.to) : (t >= g.from || t <= g.to));
+}
+function renderGreet() {
+  const el = $('hGreet'); if (!el) return; const g = greetToday();
+  el.innerHTML = g ? `<a class="greet" href="${esc(g.img)}" target="_blank" rel="noopener"><img src="${esc(g.img)}" alt="${esc(g.alt || '')}"></a>` : '';
+}
 function renderHome() {
+  if ($('hGreet')) $('hGreet').innerHTML = '';
   $('home').classList.remove('schedv');
   const arch = isPM() && LS.get('showArch', false);
   const vis = p => arch || p.status === 'active';
@@ -264,6 +274,7 @@ function renderHome() {
     $('hList').innerHTML = OBJS.map((o, i) => { const pc = pctOf(+o.comp_done || 0, +o.comp || 0); return `<div class="ocard" data-o="${i}">${o.img ? `<img class="oimg" src="${esc(objImg(o))}" style="object-position:${esc(o.img_pos || '50% 50%')}" alt="">` : `<div class="oimg ofb">${esc(o.name)}</div>`}${can('obj_edit') ? `<button class="oedit" data-e="${i}">📷 Muuda pilti</button>` : ''}<div class="obd"><div class="otx"><div class="onm">${esc(o.name)}</div><div class="r">${esc(o.sub || '')}</div><div class="r">${objLabel(+o.projects || 0)}</div><div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(+o.comp ? pc : null)}</div></div>`; }).join('') || '<div class="sub">Objekte pole.</div>';
     $('hList').querySelectorAll('.ocard').forEach(c => c.onclick = () => { const o = OBJS[+c.dataset.o]; if (!o.access) return noAccess(o); HOMEV = { v: 'obj', o: o.id }; renderHome(); });
     $('hList').querySelectorAll('[data-e]').forEach(b => b.onclick = e => { e.stopPropagation(); objImageForm(OBJS[+b.dataset.e]); });
+    renderGreet();
     return;
   }
   const o = OBJS.find(x => x.id === HOMEV.o);
@@ -330,7 +341,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'design') designForm();
   else if (v === 'out') logout();
 });
-$('navLogo').onclick = $('hLogo').onclick = () => { HOMEV = { v: 'obj', o: '' }; renderHome(); };
+$('navLogo').onclick = $('hLogo').onclick = $('mLogo').onclick = () => { HOMEV = { v: 'obj', o: '' }; $('schedChat').innerHTML = ''; renderHome(); };
 $('hDesign').onclick = designForm;
 $('bTheme').onclick = () => { closeMenu(); toggleDark(); };
 $('bDesign').onclick = () => { closeMenu(); designForm(); };
@@ -367,6 +378,50 @@ async function startProject(pid) {
   buildPnav();
   buildHouses();
   render.done = 0; cur = (P.floors.find(f => floorVisible(f.k)) || P.floors[0]).k; render(); clearInterval(syncTimer); sync(); syncTimer = setInterval(sync, 10000);
+  loadDiary(true);
+}
+// ---------- projekti päevik: projekti vestlus + uste märkused, fotod, probleemid ----------
+const DIA = { rows: [], more: false, pid: '', busy: false }, DIA_N = 40;
+async function chatFile(path) {
+  const k = 'chat:' + path; if (blobCache[k]) return blobCache[k];
+  try { const r = await sbFetch('/storage/v1/object/authenticated/chat/' + path); blobCache[k] = URL.createObjectURL(await r.blob()); } catch (e) { }
+  return blobCache[k] || '';
+}
+async function loadDiary(reset) {
+  const el = $('diary'); if (!el) return;
+  if (!can('diary')) { el.innerHTML = ''; return; }
+  if (reset) { DIA.rows = []; DIA.more = false; DIA.pid = PID; el.innerHTML = `<div class="dyh"><h3>${icon('doc')} Projekti päevik</h3><span class="sp"></span><button class="pmb" id="dyChat">${icon('chat')} Ava vestlus</button></div><div id="dyList" class="dyl">Laadin…</div>`;
+    $('dyChat').onclick = () => openChat({ project: PID }); }
+  if (DIA.busy) return; DIA.busy = true; const pid = PID;
+  const before = DIA.rows.length ? DIA.rows[DIA.rows.length - 1].at : null;
+  let rs = [];
+  try { rs = await rpc('project_diary', { pid, p_before: before, p_lim: DIA_N }) || []; }
+  catch (e) { DIA.busy = false; if (DIA.pid === pid && $('dyList')) $('dyList').textContent = 'Päevikut ei saanud laadida.'; return; }
+  DIA.busy = false; if (DIA.pid !== pid) return;
+  DIA.rows.push(...rs); DIA.more = rs.length === DIA_N; drawDiary();
+}
+async function drawDiary() {
+  const L0 = $('dyList'); if (!L0) return;
+  if (!DIA.rows.length) { L0.innerHTML = '<div class="dye">Siia jõuavad ustele lisatud kommentaarid, probleemid ja fotod ning vestluse sõnumid, mis on märgitud „Päevikusse“.</div>'; return; }
+  const dayN = d => d.toLocaleDateString('et-EE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  let h = '', lastDay = '';
+  DIA.rows.forEach((r, i) => {
+    const d = new Date(r.at), dk = d.toDateString();
+    if (dk !== lastDay) { lastDay = dk; h += `<div class="dyday">${esc(dayN(d))}</div>`; }
+    const door = r.door_id && byId[r.door_id], src = r.src === 'door' ? `<button class="dysrc door" data-door="${esc(r.door_id)}">${icon('front')} Uks ${esc(door ? door.nr + (door.t ? ' · ' + door.t : '') : r.door_id)}</button>` : `<span class="dysrc">${icon('chat')} ${r.src === 'sys' ? 'Teade' : 'Vestlus'}</span>`;
+    const fs = (r.files || []).map((f, j) => { const isImg = typeof f === 'string' || /^image\//.test(f.type || ''); return isImg ? `<a class="dyimg" data-f="${i}:${j}" target="_blank" rel="noopener"><img alt=""></a>` : `<a class="dyfile" data-f="${i}:${j}" target="_blank" rel="noopener">📎 ${esc(f.name || 'fail')}</a>`; }).join('');
+    h += `<div class="dyrow${r.prob ? ' prob' : ''}"><div class="dyt">${esc(d.toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' }))}</div><div class="dyb"><div class="dym"><b>${esc(r.user_name || (r.src === 'sys' ? 'Pastakas' : '–'))}</b>${src}</div>${r.prob ? `<div class="dyp">⚠ ${esc(r.prob)}</div>` : ''}${r.body ? `<div class="dytx">${esc(r.body)}</div>` : ''}${fs ? `<div class="dyfs">${fs}</div>` : ''}</div></div>`;
+  });
+  if (DIA.more) h += '<button class="pmb dymore" id="dyMore">Näita vanemaid</button>';
+  L0.innerHTML = h;
+  L0.querySelectorAll('[data-door]').forEach(b => b.onclick = () => { if (byId[b.dataset.door]) openCard(b.dataset.door); else toast('Seda ust plaanil pole'); });
+  if ($('dyMore')) $('dyMore').onclick = () => loadDiary(false);
+  for (const a of L0.querySelectorAll('[data-f]')) {
+    const [i, j] = a.dataset.f.split(':').map(Number), f = DIA.rows[i].files[j];
+    const url = typeof f === 'string' ? (await loadPhoto(f), photoSrc(f)) : await chatFile(f.path);
+    if (!url || !a.isConnected) continue; a.href = url; const im = a.querySelector('img'); if (im) im.src = url;
+    if (typeof f !== 'string' && f.name) a.download = f.name;
+  }
 }
 // ---------- projekti külgmenüü (arvuti) ja alumine riba (telefon) ----------
 const icon = n => `<svg class="ico" viewBox="0 0 24 24">${(CFG.ICONS || {})[n] || ''}</svg>`;
@@ -1500,7 +1555,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { openChat, saveXlsx, get P() { return P; }, get ST() { return ST; }, get PROJ() { return PROJ; }, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
+window.LP = { loadDiary, openChat, saveXlsx, get P() { return P; }, get ST() { return ST; }, get PROJ() { return PROJ; }, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {
