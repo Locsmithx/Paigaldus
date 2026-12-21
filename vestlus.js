@@ -75,7 +75,7 @@ async function pushBtn(b) {
 }
 
 // ---------- vaated ----------
-function badge() { document.querySelectorAll('[data-chatbadge]').forEach(e => { e.textContent = S.unread || ''; }); }
+function badge() { document.querySelectorAll('[data-chatbadge]').forEach(e => { e.textContent = S.unread || ''; }); try { if (navigator.setAppBadge) { S.unread ? navigator.setAppBadge(S.unread) : navigator.clearAppBadge(); } } catch (e) { } }
 function listH() {
   const q = S.q.toLowerCase(), rs = S.rooms.filter(r => !q || (r.title || '').toLowerCase().includes(q));
   return rs.map(r => `<button class="chri${S.cur === r.room_id ? ' on' : ''}${r.unread && !r.muted ? ' un' : ''}" data-r="${r.room_id}">${dmOther(r) ? av(dmOther(r), 32) : `<span class="chk">${KI[r.kind] || ''}</span>`}<span class="chm"><span class="cht"><b>${esc(r.title)}</b><small>${r.last_txt ? esc(ago(r.last_at)) : ''}</small></span><span class="chs">${esc(r.last_txt || 'Sõnumeid pole')}</span></span>${r.unread && !r.muted ? `<i class="chu">${r.unread}</i>` : ''}</button>`).join('') || '<div class="chempty">Vestlusi pole. Alusta nupust „Uus“.</div>';

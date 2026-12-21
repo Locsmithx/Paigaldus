@@ -242,6 +242,20 @@ async function showHome(auto) {
   if (auto && PROFILE.role === 'builder' && act.length === 1) return startProject(act[0].id);
   renderHome();
 }
+// telefon: suur menüü (kõik funktsioonid), alumisel ribal on ainult põhilised
+function closeNavMenu() { const s = $('navSheet'); if (s) s.remove(); }
+function openNavMenu() {
+  closeNavMenu();
+  const vis = el => el && el.style.display !== 'none', q = k => document.querySelector(`#nav [data-nav="${k}"]`);
+  const grp = (t, ks) => { const its = ks.map(q).filter(a => vis(a)); return its.length ? `<div class="nshl">${t}</div>` + its.map(a => `<a href="#" data-go="${a.dataset.nav}" class="${a.classList.contains('on') ? 'on' : ''}">${(a.querySelector('svg') || {}).outerHTML || ''}<span>${esc((a.querySelector('span:not(.dk)') || a.querySelector('span') || {}).textContent || '')}</span></a>`).join('') : ''; };
+  const pm = vis($('navPm'));
+  const s = document.createElement('div'); s.id = 'navSheet';
+  s.innerHTML = `<div class="nsh"><div class="nshg"></div><div class="nshu"><div><b>${esc(PROFILE ? PROFILE.name || '' : '')}</b><small>${esc(PROFILE ? ROLE_N[PROFILE.role] || '' : '')}</small></div><button class="x" data-x aria-label="Sulge">×</button></div>`
+    + grp('Töö', ['obj', 'all', 'sched', 'chat']) + (pm ? grp('Haldus', ['users', 'wh', 'hist', 'roles', 'dev', 'viewas']) : '') + grp('Seaded', ['theme', 'design', 'out']) + '</div>';
+  document.body.appendChild(s);
+  s.onclick = e => { if (e.target === s || e.target.closest('[data-x]')) closeNavMenu(); };
+  s.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.go; closeNavMenu(); q(k).click(); });
+}
 function setNav(v) { document.querySelectorAll('#nav [data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === v)); }
 function projCard(p) {
   const g = PROG[p.id] || {}, pc = pctOf(g.comp_done || 0, g.comp || 0);
@@ -266,7 +280,7 @@ function renderHome() {
   setNav(HOMEV.v === 'all' ? 'all' : 'obj');
   $('hReq').innerHTML = '';
   if (HOMEV.v === 'obj' && !HOMEV.o && PROFILE.role !== 'builder') {
-    $('hCrumb').textContent = 'Avaleht'; $('hTitle').textContent = 'Objektid'; $('hSub').textContent = 'Vali objekt, et näha selle projekte';
+    $('hCrumb').textContent = 'Avaleht'; $('hTitle').textContent = 'Osakonnad'; $('hSub').textContent = '';
     $('hPm').innerHTML = '';
     const nreq = OBJS.reduce((s, o) => s + (+o.open_requests || 0), 0);
     if (nreq) { $('hReq').innerHTML = `<div class="reqbar">🔔 Ligipääsu taotlusi: <b>${nreq}</b> <button class="pmb" id="hReqB">Vaata</button></div>`; $('hReqB').onclick = requestsForm; }
@@ -279,8 +293,8 @@ function renderHome() {
   }
   const o = OBJS.find(x => x.id === HOMEV.o);
   let list = PROJECTS.filter(vis);
-  if (o) { list = list.filter(p => p.object_id === o.id); $('hCrumb').innerHTML = '<a href="#" id="hBack">Objektid</a> › ' + esc(o.name); $('hTitle').textContent = o.name; $('hSub').textContent = (o.sub ? o.sub + ' · ' : '') + objLabel(list.filter(p => p.status === 'active').length); }
-  else { $('hCrumb').innerHTML = PROFILE.role === 'builder' ? 'Avaleht' : '<a href="#" id="hBack">Objektid</a> › Kõik projektid'; $('hTitle').textContent = PROFILE.role === 'builder' ? 'Projektid' : 'Kõik projektid'; $('hSub').textContent = objLabel(list.filter(p => p.status === 'active').length) + ', millele sul on ligipääs'; }
+  if (o) { list = list.filter(p => p.object_id === o.id); $('hCrumb').innerHTML = '<a href="#" id="hBack">Osakonnad</a> › ' + esc(o.name); $('hTitle').textContent = o.name; $('hSub').textContent = (o.sub ? o.sub + ' · ' : '') + objLabel(list.filter(p => p.status === 'active').length); }
+  else { $('hCrumb').innerHTML = PROFILE.role === 'builder' ? 'Avaleht' : '<a href="#" id="hBack">Osakonnad</a> › Kõik projektid'; $('hTitle').textContent = PROFILE.role === 'builder' ? 'Projektid' : 'Kõik projektid'; $('hSub').textContent = objLabel(list.filter(p => p.status === 'active').length) + ', millele sul on ligipääs'; }
   if ($('hBack')) $('hBack').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: '' }; renderHome(); };
   $('hPm').innerHTML = (can('pset') || isPM()) && (!o || o.manage || (can('pset') && o.access)) ? `${o ? '<button class="pmb" id="hAdd">+ Lisa projekt</button> ' : ''}<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : (isPM() ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : '');
   if ($('hAdd')) $('hAdd').onclick = () => projectForm(null, o.id);
@@ -327,6 +341,8 @@ function objImageForm(o) {
 }
 document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   e.preventDefault(); const v = a.dataset.nav;
+  if (v === 'menu') return openNavMenu();
+  closeNavMenu();
   if (v === 'obj') { HOMEV = { v: 'obj', o: '' }; renderHome(); }
   else if (v === 'all') { HOMEV = { v: 'all', o: '' }; renderHome(); }
   else if (v === 'users') usersForm();
@@ -347,6 +363,8 @@ $('bTheme').onclick = () => { closeMenu(); toggleDark(); };
 $('bDesign').onclick = () => { closeMenu(); designForm(); };
 $('hOut').onclick = () => logout();
 function logout() { if (Object.keys(PEND || {}).length && !confirm('Saatmata muudatusi on ' + Object.keys(PEND).length + '. Välju ikkagi?')) return; AUTH = null; LS.set('auth', null); location.href = location.pathname; }
+// projektist lahkumine: kui projekt avati ajalooga, mine tagasi ajaloos (Androidi tagasi-nupp teeb sama)
+function leaveProject() { if (history.state && history.state.lpproj) history.back(); else goHome(); }
 function goHome() {
   if ($('dlg').classList.contains('open') || $('dlg2').classList.contains('open')) { if (!confirm('Mine projektide avalehele? Linnukesed on juba salvestatud.')) return; $('dlg').classList.remove('open'); $('dlg2').classList.remove('open'); }
   clearInterval(syncTimer); P = null; FRONT_MODE = false; showHome(false);
@@ -364,7 +382,7 @@ async function startProject(pid) {
   Object.keys(imgUrls).forEach(k => delete imgUrls[k]);
   const s = LS.get(skey(), { ST: {}, PEND: {}, SEQ: 0 }); ST = s.ST; PEND = s.PEND; SEQ = s.SEQ;
   byId = Object.fromEntries(P.doors.map(d => [d.id, d]));
-  screen('app'); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
+  screen('app'); if (!(history.state && (history.state.lpproj || history.state.lpcard))) history.pushState({ lpproj: 1 }, ''); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = shortFloor(f.n); b.title = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
   $('bFrontSet').style.display = can('front_set') ? '' : 'none'; MOVE_MODE = false; document.body.classList.remove('movemode');
   { const mi = [can('act') && ['mAct', '🧾 Akt (kuuakt)', () => actForm()], can('members') && ['mInv', '✉ Kutsu kasutaja', () => inviteForm(PID)], can('members') && ['mUsers', '👥 Kasutajad', () => usersForm()], can('pset') && ['mPset', '⚙ Projekti seaded', () => projectForm(PROJ)], can('wh') && ['mWh', '🏬 Laod', () => warehousesForm()], can('door_move') && ['mMove', '✥ Liiguta uksemärgiseid', () => toggleMove()]].filter(Boolean);
@@ -498,9 +516,9 @@ function openSched(oid) { screen('home'); applyTheme(); $('home').classList.add(
 function navCount(k) { if (k === 'chat') return window.Chat && window.Chat.unread || ''; if (!P) return ''; if (k === 'doors') return P.doors.filter(inHouse).length; if (k === 'front') { const n = P.doors.filter(d => inHouse(d) && isFront(d)).length; return n || ''; } return ''; }
 function buildPnav() {
   const o = OBJS.find(x => x.id === PROJ.object_id);
-  $('pCrumb').innerHTML = `<a href="#" data-cr="obj">Objektid</a>${o ? `<i>/</i><a href="#" data-cr="o">${esc(o.name)}</a>` : ''}<i>/</i><b>${esc(PROJ.name || '')}</b>`;
-  $('pCrumb').querySelectorAll('[data-cr]').forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.cr === 'obj') HOMEV = { v: 'obj', o: '' }; else HOMEV = { v: 'obj', o: o.id }; goHome(); });
-  const its = menuItems(); let h = `<img src="logo-pastakas-light.svg" alt="Pastakas" class="navlogo" data-a="home"><a href="#" class="nback" data-a="home">${icon('back')}<span>Objektid${o ? ' · ' + esc(o.name) : ''}</span></a>`;
+  $('pCrumb').innerHTML = `<a href="#" class="pcback" data-cr="back" title="Tagasi projektidesse">${icon('back')}</a><a href="#" data-cr="obj">Osakonnad</a>${o ? `<i>/</i><a href="#" data-cr="o">${esc(o.name)}</a>` : ''}<i>/</i><b>${esc(PROJ.name || '')}</b>`;
+  $('pCrumb').querySelectorAll('[data-cr]').forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.cr === 'obj') HOMEV = { v: 'obj', o: '' }; else HOMEV = { v: 'obj', o: o ? o.id : '' }; leaveProject(); });
+  const its = menuItems(); let h = `<img src="logo-pastakas-light.svg" alt="Pastakas" class="navlogo" data-a="home"><a href="#" class="nback" data-a="home">${icon('back')}<span>Osakonnad${o ? ' · ' + esc(o.name) : ''}</span></a>`;
   its.forEach((m, i) => { if (m.sec) { if (its.slice(i + 1).some(x => !x.sec)) h += `<div class="nlab">${esc(m.sec)}</div>`; return; } h += `<a href="#" data-a="${esc(m.act)}" data-id="${esc(m.id)}"${m.id === 'plan' ? ' class="on"' : ''}>${icon(m.icon)}<span>${esc(m.id === 'front' && can('front_set') ? 'Määra aktiivne front' : m.label)}</span>${m.count ? `<i class="cnt" data-cnt="${esc(m.count)}"></i>` : ''}</a>`; });
   h += `<div class="nsp"></div><a href="#" data-a="theme">${icon('moon')}<span class="thl">${THEME.dark ? 'Hele' : 'Tume'}</span></a><a href="#" data-a="design">${icon('gear')}<span>Kujundus</span></a><div class="nuser"><b>${esc(PROFILE.name)}</b><span>${esc(ROLE_N[PROFILE.role] || '')}</span></div><a href="#" data-a="out">${icon('out')}<span>Logi välja</span></a>`;
   $('pnav').innerHTML = h;
@@ -751,24 +769,32 @@ function layout() {
   const hitA = (x, y, w, hh, self) => ds.some(q => q !== self && Math.abs(q.ax - x) < w / 2 + 3 && Math.abs(q.ay - y) < hh / 2 + 3);
   const segHitsRect = (x1, y1, x2, y2, r) => { for (let t = 0.15; t <= 0.85; t += 0.1) { const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t; if (Math.abs(r.x - x) < r.w / 2 + 1 && Math.abs(r.y - y) < r.h / 2 + 1) return true; } return false; };
   const segX = (a, b) => { const c = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); return c(a[0], a[1], b[0]) * c(a[0], a[1], b[1]) < 0 && c(b[0], b[1], a[0]) * c(b[0], b[1], a[1]) < 0; };
+  // märgiste asukohad lukustatakse plaani külge: arvutatakse korruse kohta üks kord, suumimisel ainult skaleeritakse
+  const sig = cur + '|' + ds.map(p => p.d.id + ':' + p.d.x + ',' + p.d.y + ',' + (p.d.dx ?? '') + ',' + (p.d.dy ?? '')).join(';');
+  const LC = layout.cache || (layout.cache = {}), ck = PID + '/' + cur;
+  if (LC[ck] && LC[ck].sig === sig && !MOVE_MODE) {
+    ds.forEach(p => { const c = LC[ck].m[p.d.id] || { x: p.ax / W, y: (p.ay - h) / H }; p.x = c.x * W; p.y = c.y * H; p.line = Math.hypot(p.x - p.ax, p.y - p.ay) > 1.15 * h + p.w / 2; });
+  } else {
   [...ds].sort((a, b) => b.nb - a.nb).forEach(p => {
-    let dx = p.d.dx, dy = p.d.dy; if (dx == null) { dx = 0; dy = -1; }
-    if (p.nb >= 2) { let cx = 0, cy = 0, n = 0; ds.forEach(q => { if (Math.hypot(p.ax - q.ax, p.ay - q.ay) < 70) { cx += q.ax; cy += q.ay; n++; } }); cx /= n; cy /= n; const vx = p.ax - cx, vy = p.ay - cy, l = Math.hypot(vx, vy); if (l > 3) { dx = (dx + 2 * vx / l) / 3; dy = (dy + 2 * vy / l) / 3; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; } }
-    const base = Math.atan2(dy, dx); let best = null;
-    outer: for (const R of [0.6, 0.85, 1.1, 1.5, 2, 2.7, 3.6, 4.8, 6.2].map(f => f * h)) {
-      for (let k = 0; k < 16; k++) {
-        const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
-        const x = p.ax + Math.cos(a) * (R + p.w / 2 * Math.abs(Math.cos(a)) * 0.4), y = p.ay + Math.sin(a) * (R + h / 2 * Math.abs(Math.sin(a)) * 0.4);
-        if (x < p.w / 2 || y < h / 2 || x > W - p.w / 2 || y > H - h / 2) continue;
-        if (hitR(x, y, p.w, h) || hitA(x, y, p.w, h, p)) continue;
-        if (R > 1.15 * h) { const L = [{ x, y }, { x: p.ax, y: p.ay }]; if (placed.some(r => segHitsRect(x, y, p.ax, p.ay, r)) || lines.some(l => segX(L, l))) continue; }
-        best = { x, y, R }; break outer;
+      let dx = p.d.dx, dy = p.d.dy; if (dx == null) { dx = 0; dy = -1; }
+      if (p.nb >= 2) { let cx = 0, cy = 0, n = 0; ds.forEach(q => { if (Math.hypot(p.ax - q.ax, p.ay - q.ay) < 70) { cx += q.ax; cy += q.ay; n++; } }); cx /= n; cy /= n; const vx = p.ax - cx, vy = p.ay - cy, l = Math.hypot(vx, vy); if (l > 3) { dx = (dx + 2 * vx / l) / 3; dy = (dy + 2 * vy / l) / 3; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; } }
+      const base = Math.atan2(dy, dx); let best = null;
+      outer: for (const R of [0.6, 0.85, 1.1, 1.5, 2, 2.7, 3.6, 4.8, 6.2].map(f => f * h)) {
+        for (let k = 0; k < 16; k++) {
+          const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
+          const x = p.ax + Math.cos(a) * (R + p.w / 2 * Math.abs(Math.cos(a)) * 0.4), y = p.ay + Math.sin(a) * (R + h / 2 * Math.abs(Math.sin(a)) * 0.4);
+          if (x < p.w / 2 || y < h / 2 || x > W - p.w / 2 || y > H - h / 2) continue;
+          if (hitR(x, y, p.w, h) || hitA(x, y, p.w, h, p)) continue;
+          if (R > 1.15 * h) { const L = [{ x, y }, { x: p.ax, y: p.ay }]; if (placed.some(r => segHitsRect(x, y, p.ax, p.ay, r)) || lines.some(l => segX(L, l))) continue; }
+          best = { x, y, R }; break outer;
+        }
       }
-    }
-    if (!best) best = { x: p.ax, y: p.ay - h, R: h };
-    p.x = best.x; p.y = best.y; p.line = best.R > 1.15 * h;
-    placed.push({ x: p.x, y: p.y, w: p.w, h }); if (p.line) lines.push([{ x: p.x, y: p.y }, { x: p.ax, y: p.ay }]);
-  });
+      if (!best) best = { x: p.ax, y: p.ay - h, R: h };
+      p.x = best.x; p.y = best.y; p.line = best.R > 1.15 * h;
+      placed.push({ x: p.x, y: p.y, w: p.w, h }); if (p.line) lines.push([{ x: p.x, y: p.y }, { x: p.ax, y: p.ay }]);
+    });
+    LC[ck] = { sig, m: {} }; ds.forEach(p => { LC[ck].m[p.d.id] = { x: p.x / W, y: p.y / H }; });
+  }
   let sv = '', hm = ''; const af = anyFilter();
   ds.forEach(p => {
     const d = p.d, s = state(d);
@@ -834,7 +860,9 @@ function focusMk(id) { const d = byId[id]; if (!d || d.f !== cur) return; pb.scr
 $('dlg').onclick = e => { if (e.target === $('dlg')) closeCard(); };
 // telefoni „tagasi“ sulgeb ukse kaardi (ja akna), mitte ei lahku projektist
 let POPC = false;
-window.addEventListener('popstate', () => { if ($('dlg2') && $('dlg2').classList.contains('open')) { $('dlg2').classList.remove('open'); if ($('dlg').classList.contains('open')) history.pushState({ lpcard: 1 }, ''); return; } if ($('dlg').classList.contains('open')) { POPC = true; closeCard(); POPC = false; } });
+window.addEventListener('popstate', ev => {
+  if (!$('dlg').classList.contains('open') && !($('dlg2') && $('dlg2').classList.contains('open')) && $('app').style.display !== 'none' && !(ev.state && ev.state.lpproj)) { const o = PROJ && OBJS.find(x => x.id === PROJ.object_id); HOMEV = { v: 'obj', o: o && PROFILE.role !== 'builder' ? o.id : '' }; goHome(); return; }
+  if ($('dlg2') && $('dlg2').classList.contains('open')) { $('dlg2').classList.remove('open'); if ($('dlg').classList.contains('open')) history.pushState({ lpcard: 1 }, ''); return; } if ($('dlg').classList.contains('open')) { POPC = true; closeCard(); POPC = false; } });
 function closeCard() { if (!POPC && history.state && history.state.lpcard) history.back(); $('dlg').classList.remove('open', 'side'); document.body.classList.remove('cardopen'); selId = null; renderFilters(); layout(); list(); stat(); }
 const blobCache = {};
 const photoSrc = p => p.startsWith('data:') ? p : (blobCache[p] || '');
@@ -1506,7 +1534,7 @@ async function usersForm() {
   const mo = OBJS.filter(o => o.manage), has = (u, o) => uo.some(x => x.user_id === u && x.object_id === o);
   const objCell = (u, i) => ['installer', 'pm', 'store_mgr', 'store'].includes(u.role) ? OBJS.map(o => `<label class="ock${o.manage ? '' : ' ro'}"><input type="checkbox" data-uo="${i}" value="${esc(o.id)}"${has(u.user_id, o.id) ? ' checked' : ''}${o.manage ? '' : ' disabled'}> ${esc(o.name)}</label>`).join('') : (u.role === 'admin' ? '<span class="r">kõik</span>' : '<span class="r">ainult projekti kaudu</span>');
   const C = modal(`<h2>👥 Kasutajad</h2><div class="sub">Objekti linnuke = inimene näeb kõiki selle objekti projekte. Projekti kaupa saab lisada ka ⚙ Projekti seadetes.</div><div class="act" style="justify-content:flex-start"><button class="pmb" id="uNew">+ Kutsu uus</button></div>
-    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>Objektid</th><th>E-post (vastuskirjadele)</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${PROFILE.role === 'admin' && u.role !== 'admin' ? `<select data-role="${i}">${['pm', 'store_mgr', 'store', 'installer', 'builder'].map(r => `<option value="${r}"${r === u.role ? ' selected' : ''}>${esc(ROLE_N[r])}</option>`).join('')}</select>` : esc(ROLE_N[u.role])}</td><td class="ocell">${objCell(u, i)}</td><td>${u.role === 'pm' || u.role === 'admin' ? `<a href="#" data-em="${i}">${esc(u.contact_email || '+ lisa')}</a>` : ''}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? (PROFILE.role === 'admin' && u.user_id === AUTH.uid ? `<button data-pin="${i}">Uus PIN</button>` : '') : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
+    <div class="tbl"><table><tr><th>Nimi</th><th>Roll</th><th>Osakonnad</th><th>E-post (vastuskirjadele)</th><th>Olek</th><th></th></tr>${us.map((u, i) => `<tr><td>${esc(u.name)}</td><td>${PROFILE.role === 'admin' && u.role !== 'admin' ? `<select data-role="${i}">${['pm', 'store_mgr', 'store', 'installer', 'builder'].map(r => `<option value="${r}"${r === u.role ? ' selected' : ''}>${esc(ROLE_N[r])}</option>`).join('')}</select>` : esc(ROLE_N[u.role])}</td><td class="ocell">${objCell(u, i)}</td><td>${u.role === 'pm' || u.role === 'admin' ? `<a href="#" data-em="${i}">${esc(u.contact_email || '+ lisa')}</a>` : ''}</td><td>${u.active ? 'aktiivne' : '<span class="miss">eemaldatud</span>'}</td><td>${u.role === 'admin' ? (PROFILE.role === 'admin' && u.user_id === AUTH.uid ? `<button data-pin="${i}">Uus PIN</button>` : '') : `<button data-pin="${i}">Uus PIN</button> <button data-act="${i}">${u.active ? 'Eemalda' : 'Taasta'}</button>`}</td></tr>`).join('')}</table></div>
     ${inv.length ? `<h3>Ootel kutsed</h3>${inv.map(v => `<div class="row"><span class="t">${esc(v.name)}</span> <span class="r">${esc(ROLE_N[v.role])} · aegub ${esc(new Date(v.expires_at).toLocaleDateString('et-EE'))}</span></div>`).join('')}` : ''}
     <div class="act"><button data-close>Sulge</button></div>`);
   C.querySelector('#uNew').onclick = () => inviteForm(PID && P ? PID : '');
@@ -1534,7 +1562,7 @@ async function rolesForm() {
 async function viewAsForm() {
   let us = []; try { us = (await rest('profiles?select=*&active=is.true&order=role,name') || []).filter(u => u.role !== 'admin'); } catch (e) { toast('Viga: ' + e.message); return; }
   const roles = ['pm', 'store_mgr', 'store', 'installer', 'builder'];
-  const C = modal(`<h2>👁 Vaata teise kasutajana</h2><div class="sub">Näed rakendust täpselt selle kasutaja õiguste ja seostega (objektid, projektid, graafik). Eelvaates <b>midagi ei salvestata</b>. Lõpetamiseks vajuta ülal „Lõpeta eelvaade“.</div>
+  const C = modal(`<h2>👁 Vaata teise kasutajana</h2><div class="sub">Näed rakendust täpselt selle kasutaja õiguste ja seostega (osakonnad, projektid, graafik). Eelvaates <b>midagi ei salvestata</b>. Lõpetamiseks vajuta ülal „Lõpeta eelvaade“.</div>
     <h3>Kasutajad</h3>${us.map((u, i) => `<button class="pvu" data-u="${i}"><b>${esc(u.name)}</b><span>${esc(ROLE_N[u.role] || u.role)}</span></button>`).join('') || '<div class="sub">Teisi kasutajaid pole.</div>'}
     <h3>Ainult roll (ilma seosteta)</h3>${roles.map(r => `<button class="pvu" data-r="${r}"><b>${esc(ROLE_N[r])}</b><span>näidiskasutaja</span></button>`).join('')}
     <div class="act"><button data-close>Katkesta</button></div>`);
@@ -1555,7 +1583,7 @@ async function startViewAs(u) {
   $('pvEnd').onclick = () => location.reload();
   clearInterval(syncTimer); P = null; HOMEV = { v: 'obj', o: '' }; showHome(true);
 }
-window.LP = { loadDiary, openChat, saveXlsx, get P() { return P; }, get ST() { return ST; }, get PROJ() { return PROJ; }, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
+window.LP = { loadDiary, openCard, openChat, saveXlsx, get P() { return P; }, get ST() { return ST; }, get PROJ() { return PROJ; }, get viewAs() { return VIEW_AS; }, rest, sbFetch, rpc, esc, modal, toast, today, LS, SB, SBKEY, token, can, ROLE_N, get PROFILE() { return PROFILE; }, get PROJECTS() { return PROJECTS; }, get OBJS() { return OBJS; } };
 
 // ---------- käivitus ----------
 (async () => {

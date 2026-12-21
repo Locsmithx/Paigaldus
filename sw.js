@@ -1,5 +1,5 @@
 // rakenduse kest võrguta kasutamiseks (kliendi andmeid siin pole)
-const C = 'lp-shell-v41', FILES = ['./', 'index.html', 'config.js?v=33', 'ikoonid.js?v=28', 'app.js?v=39', 'ruumid.js?v=26', 'graafik.js?v=29', 'arendus.js?v=27', 'vestlus.js?v=6', 'laoseis.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png','tervitus-uusaasta.jpg', 'logo-light.png', 'logo-pastakas.svg', 'logo-pastakas-light.svg', 'pastakas-icon.svg', 'objektid/VILJTAR.jpg', 'objektid/PARN.jpg', 'objektid/TA74.jpg', 'objektid/HULGIHOOL.jpg'];
+const C = 'lp-shell-v48', FILES = ['./', 'index.html', 'config.js?v=33', 'ikoonid.js?v=28', 'app.js?v=43', 'ruumid.js?v=26', 'graafik.js?v=29', 'arendus.js?v=27', 'vestlus.js?v=7', 'laoseis.js?v=1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png','tervitus-uusaasta.jpg', 'logo-light.png', 'logo-pastakas.svg', 'logo-pastakas-light.svg', 'pastakas-icon.svg', 'objektid/VILJTAR.jpg', 'objektid/PARN.jpg', 'objektid/TA74.jpg', 'objektid/HULGIHOOL.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -11,6 +11,7 @@ self.addEventListener('fetch', e => {
 // push-teavitused (vestlus)
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : '' }; }
+  try { if (self.navigator.setAppBadge) self.navigator.setAppBadge(); } catch (er) { }
   e.waitUntil(self.registration.showNotification(d.title || 'Pastakas', { body: d.body || '', tag: d.tag, renotify: !!d.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {

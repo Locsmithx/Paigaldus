@@ -429,7 +429,8 @@ body.nd .reqbar{border-radius:14px}
  body.nd #home.scr{flex-direction:column}
  body.nd .nav{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;flex-direction:row;justify-content:space-around;padding:6px 4px calc(8px + env(safe-area-inset-bottom));z-index:90}
  body.nd .nav .navlogo,body.nd .nav .nlab,body.nd .nav .nsp,body.nd .nav .nuser,body.nd .nav .nmore,body.nd .nav [data-nav=wh]{display:none}
- body.nd #navPm{display:contents}
+ body.nd #navPm,body.nd .nav [data-nav=all],body.nd .nav [data-nav=theme],body.nd .nav [data-nav=out]{display:none!important}
+ body.nd .nav a.nmenu{display:flex}
  body.nd .nav a{flex-direction:column;gap:3px;font-size:11px;padding:6px 8px}
  body.nd .nav a span{white-space:nowrap}
  body.nd .mlogo{display:block;width:170px;margin:4px 0 10px}
@@ -671,8 +672,11 @@ body.nd .mk.diff{outline:3px solid #8e24aa;outline-offset:1px}
  body.nd .phst,body.nd .fbar .chips{overflow-x:auto;scrollbar-width:none}body.nd .phst::-webkit-scrollbar,body.nd .fbar .chips::-webkit-scrollbar{display:none}
  body.nd .planbox{height:calc(100vh - 330px)}
 }
+body.nd .pcrumb a.pcback,.pcback{display:none}
 @media (max-width:600px){
  body.nd .pcrumb a,body.nd .pcrumb i,body.nd header.top .phexp{display:none}
+ body.nd .pcrumb a.pcback{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin-left:-8px;border-radius:8px;color:var(--tx)}
+ body.nd .pcrumb a.pcback svg{width:22px;height:22px}
  body.nd .pcrumb b{font-size:15px}
  body.nd .phsync{width:32px;padding:0;justify-content:center}body.nd .phsync span{display:none}
  body.nd .ph2{flex-direction:column;align-items:stretch;gap:8px;padding:14px 0 10px}
@@ -720,7 +724,8 @@ body.nd .seg button.on,body.nd .gseg button.on{background:var(--sel)!important;b
 body.nd .gseg{border-radius:8px}body.nd .gseg button{border-radius:6px}
 body.nd .side{border-radius:0;box-shadow:none;border-left:1px solid var(--line)}
 body.nd .ptab{background:var(--bg);border-top:1px solid var(--line);box-shadow:none}
-body.nd .ptab a.on{color:var(--tx)}
+body.nd .ptab a.on{color:#145FAC;background:#EEF4FB}
+body.dark.nd .ptab a.on{color:#fff;background:#1E293B}
 body.nd .phfl .seg button.on{background:var(--soft)!important;color:var(--tx)!important;border-color:transparent!important}
 body.nd #hTitle{font-weight:600;font-size:24px;letter-spacing:-.01em}
 
@@ -840,7 +845,7 @@ body.nd.dark .chmsg .chb{background:#26282d}body.nd.dark .chmsg.mine .chb{backgr
 .nav .cnt[data-chatbadge]:empty,.pnav .cnt:empty{display:none}
 #navChat .cnt{margin-left:auto;font-style:normal;background:var(--acc,#145FAC)!important;color:#fff!important;border-radius:10px;font-size:11px;padding:1px 7px}
 @media (max-width:760px){
- .chw{grid-template-columns:1fr;height:calc(100vh - 150px);border-radius:0;margin:0 -14px;border-left:0;border-right:0}
+ .chw{grid-template-columns:minmax(0,1fr);height:calc(100vh - 150px);border-radius:0;margin:0 -14px;border-left:0;border-right:0}
  .chw .chr{display:none}.chw.inroom .chl{display:none}.chw.inroom .chr{display:flex}
  .chbk{display:inline-flex;align-items:center;justify-content:center}
  .chbox{padding:8px 12px}
@@ -871,6 +876,20 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 .chdyb{border:0!important;background:none!important;box-shadow:none!important;color:var(--tx3,#8a8d93);font-size:11.5px;padding:2px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}.chdyb svg{width:13px;height:13px}.chdyb:hover{color:#145FAC}
 .chdyb.on{color:#145FAC!important;font-weight:600}
 #home.schedv #hGreet{display:none}
+.nmenu{display:none!important}
+@media (max-width:900px){body.nd .nav a.nmenu{display:flex!important}}
+#navSheet{position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.45);display:flex;align-items:flex-end}
+#navSheet .nsh{background:var(--card,#fff);color:var(--tx,#1b1c1f);width:100%;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:10px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+#navSheet .nshg{width:40px;height:4px;border-radius:2px;background:#cbd5e1;margin:2px auto 10px}
+#navSheet .nshu{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px;border-bottom:1px solid var(--line,#e5e7eb)}
+#navSheet .nshu b{font-size:16px}#navSheet .nshu small{color:var(--tx3,#8a8d93);display:block}
+#navSheet .nshl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3,#8a8d93);margin:14px 4px 4px}
+#navSheet a{display:flex;align-items:center;gap:14px;padding:12px 8px;border-radius:10px;color:inherit;text-decoration:none;font-size:16px}
+#navSheet a:active,#navSheet a.on{background:#EEF4FB;color:#145FAC}
+#navSheet a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#navSheet .x{border:0;background:none;font-size:26px;line-height:1;color:var(--tx3,#8a8d93);padding:4px 8px}
+body.dark #navSheet .nsh{background:#15181d;color:#e5e7eb}body.dark #navSheet a.on{background:#1E293B;color:#fff}
+.chl,.chr{min-width:0}.chri{min-width:0}.chrt{flex:1;overflow:hidden}.chrt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -904,7 +923,7 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <aside class="nav" id="nav">
 <img src="logo-pastakas-light.svg" alt="Pastakas" class="navlogo" id="navLogo">
 <div class="nlab">Töö</div>
-<a href="#" data-nav="obj" class="on nproj"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Objektid</span></a>
+<a href="#" data-nav="obj" class="on nproj"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Osakonnad</span></a>
 <a href="#" data-nav="all" class="nproj"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Kõik projektid</span></a>
 <a href="#" data-nav="sched" id="navSched" style="display:none"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/></svg><span class="dk">Tööaeg ja graafik</span><span class="ph">Graafik</span></a>
 <a href="#" data-nav="chat" id="navChat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="dk">Vestlus</span><span class="ph">Vestlus</span><i class="cnt" data-chatbadge></i></a>
@@ -915,6 +934,7 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <a href="#" data-nav="roles" id="navRoles" style="display:none"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Rollid ja õigused</span></a>
 <a href="#" data-nav="dev" id="navDev" style="display:none"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Testimine ja arendus</span></a>
 <a href="#" data-nav="viewas" id="navViewAs" style="display:none"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vaata teise kasutajana</span></a></div>
+<a href="#" data-nav="menu" class="nmenu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menüü</span></a>
 <div class="nsp"></div>
 <a href="#" data-nav="theme"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span id="navTheme">Tume</span></a>
 <a href="#" data-nav="design" class="nmore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg><span>Kujundus</span></a>
@@ -925,7 +945,7 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <div class="hhead"><img src="logo-pastakas.svg" alt="Pastakas" class="hlogo pk" id="hLogo"><span style="flex:1"></span><span id="hUser" class="huser"></span><button id="hDesign" title="Kujundus">🎨</button><button id="hOut" title="Logi välja">⎋</button></div>
 <img src="logo-pastakas.svg" alt="Pastakas" class="mlogo pk" id="mLogo" title="Avaleht" style="cursor:pointer">
 <div class="crumb" id="hCrumb"></div>
-<div class="hbar"><div><h2 id="hTitle" style="margin:0">Objektid</h2><div class="hsub" id="hSub"></div></div><span style="flex:1"></span><span id="hPm"></span></div>
+<div class="hbar"><div><h2 id="hTitle" style="margin:0">Osakonnad</h2><div class="hsub" id="hSub"></div></div><span style="flex:1"></span><span id="hPm"></span></div>
 <div id="hReq"></div>
 <div id="hList" class="plist"></div>
 <div id="hGreet"></div>
@@ -939,7 +959,7 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <div id="missBar" class="missbar" style="display:none"></div>
 <div class="wrap">
 <header class="top">
-<img src="logo-pastakas.svg" alt="Pastakas" class="hlogo pk" id="logoBtn" title="Objektid">
+<img src="logo-pastakas.svg" alt="Pastakas" class="hlogo pk" id="logoBtn" title="Osakonnad">
 <div class="pcrumb" id="pCrumb"></div>
 <span class="sp"></span>
 <span class="phsync" id="phSync"></span>
@@ -955,7 +975,7 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <button id="bTab">📋 Paigaldused (tabel)</button>
 <button id="bTheme">🌙 Tume kujundus</button>
 <button id="bDesign">🎨 Kujundus</button>
-<button id="bHome">🏠 Objektid</button>
+<button id="bHome">🏠 Osakonnad</button>
 <button id="bOut">⎋ Logi välja</button>
 </div></div>
 </header>
@@ -996,11 +1016,11 @@ body.dark .dyday,body.dark .dyrow{border-color:#2a2f36}body.dark .dysrc{backgrou
 <div class="dlg" id="dlg2"><div class="card" id="card2"></div></div>
 <script src="config.js?v=33"></script>
 <script src="ikoonid.js?v=28"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=43"></script>
 <script src="graafik.js?v=29"></script>
 <script src="ruumid.js?v=26"></script>
 <script src="arendus.js?v=27"></script>
-<script src="vestlus.js?v=6"></script>
+<script src="vestlus.js?v=7"></script>
 <script src="laoseis.js?v=1"></script>
 </body>
 </html>
