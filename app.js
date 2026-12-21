@@ -769,32 +769,24 @@ function layout() {
   const hitA = (x, y, w, hh, self) => ds.some(q => q !== self && Math.abs(q.ax - x) < w / 2 + 3 && Math.abs(q.ay - y) < hh / 2 + 3);
   const segHitsRect = (x1, y1, x2, y2, r) => { for (let t = 0.15; t <= 0.85; t += 0.1) { const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t; if (Math.abs(r.x - x) < r.w / 2 + 1 && Math.abs(r.y - y) < r.h / 2 + 1) return true; } return false; };
   const segX = (a, b) => { const c = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); return c(a[0], a[1], b[0]) * c(a[0], a[1], b[1]) < 0 && c(b[0], b[1], a[0]) * c(b[0], b[1], a[1]) < 0; };
-  // märgiste asukohad lukustatakse plaani külge: arvutatakse korruse kohta üks kord, suumimisel ainult skaleeritakse
-  const sig = cur + '|' + ds.map(p => p.d.id + ':' + p.d.x + ',' + p.d.y + ',' + (p.d.dx ?? '') + ',' + (p.d.dy ?? '')).join(';');
-  const LC = layout.cache || (layout.cache = {}), ck = PID + '/' + cur;
-  if (LC[ck] && LC[ck].sig === sig && !MOVE_MODE) {
-    ds.forEach(p => { const c = LC[ck].m[p.d.id] || { x: p.ax / W, y: (p.ay - h) / H }; p.x = c.x * W; p.y = c.y * H; p.line = Math.hypot(p.x - p.ax, p.y - p.ay) > 1.15 * h + p.w / 2; });
-  } else {
   [...ds].sort((a, b) => b.nb - a.nb).forEach(p => {
-      let dx = p.d.dx, dy = p.d.dy; if (dx == null) { dx = 0; dy = -1; }
-      if (p.nb >= 2) { let cx = 0, cy = 0, n = 0; ds.forEach(q => { if (Math.hypot(p.ax - q.ax, p.ay - q.ay) < 70) { cx += q.ax; cy += q.ay; n++; } }); cx /= n; cy /= n; const vx = p.ax - cx, vy = p.ay - cy, l = Math.hypot(vx, vy); if (l > 3) { dx = (dx + 2 * vx / l) / 3; dy = (dy + 2 * vy / l) / 3; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; } }
-      const base = Math.atan2(dy, dx); let best = null;
-      outer: for (const R of [0.6, 0.85, 1.1, 1.5, 2, 2.7, 3.6, 4.8, 6.2].map(f => f * h)) {
-        for (let k = 0; k < 16; k++) {
-          const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
-          const x = p.ax + Math.cos(a) * (R + p.w / 2 * Math.abs(Math.cos(a)) * 0.4), y = p.ay + Math.sin(a) * (R + h / 2 * Math.abs(Math.sin(a)) * 0.4);
-          if (x < p.w / 2 || y < h / 2 || x > W - p.w / 2 || y > H - h / 2) continue;
-          if (hitR(x, y, p.w, h) || hitA(x, y, p.w, h, p)) continue;
-          if (R > 1.15 * h) { const L = [{ x, y }, { x: p.ax, y: p.ay }]; if (placed.some(r => segHitsRect(x, y, p.ax, p.ay, r)) || lines.some(l => segX(L, l))) continue; }
-          best = { x, y, R }; break outer;
-        }
+    let dx = p.d.dx, dy = p.d.dy; if (dx == null) { dx = 0; dy = -1; }
+    if (p.nb >= 2) { let cx = 0, cy = 0, n = 0; ds.forEach(q => { if (Math.hypot(p.ax - q.ax, p.ay - q.ay) < 70) { cx += q.ax; cy += q.ay; n++; } }); cx /= n; cy /= n; const vx = p.ax - cx, vy = p.ay - cy, l = Math.hypot(vx, vy); if (l > 3) { dx = (dx + 2 * vx / l) / 3; dy = (dy + 2 * vy / l) / 3; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; } }
+    const base = Math.atan2(dy, dx); let best = null;
+    outer: for (const R of [0.6, 0.85, 1.1, 1.5, 2, 2.7, 3.6, 4.8, 6.2].map(f => f * h)) {
+      for (let k = 0; k < 16; k++) {
+        const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
+        const x = p.ax + Math.cos(a) * (R + p.w / 2 * Math.abs(Math.cos(a)) * 0.4), y = p.ay + Math.sin(a) * (R + h / 2 * Math.abs(Math.sin(a)) * 0.4);
+        if (x < p.w / 2 || y < h / 2 || x > W - p.w / 2 || y > H - h / 2) continue;
+        if (hitR(x, y, p.w, h) || hitA(x, y, p.w, h, p)) continue;
+        if (R > 1.15 * h) { const L = [{ x, y }, { x: p.ax, y: p.ay }]; if (placed.some(r => segHitsRect(x, y, p.ax, p.ay, r)) || lines.some(l => segX(L, l))) continue; }
+        best = { x, y, R }; break outer;
       }
-      if (!best) best = { x: p.ax, y: p.ay - h, R: h };
-      p.x = best.x; p.y = best.y; p.line = best.R > 1.15 * h;
-      placed.push({ x: p.x, y: p.y, w: p.w, h }); if (p.line) lines.push([{ x: p.x, y: p.y }, { x: p.ax, y: p.ay }]);
-    });
-    LC[ck] = { sig, m: {} }; ds.forEach(p => { LC[ck].m[p.d.id] = { x: p.x / W, y: p.y / H }; });
-  }
+    }
+    if (!best) best = { x: p.ax, y: p.ay - h, R: h };
+    p.x = best.x; p.y = best.y; p.line = best.R > 1.15 * h;
+    placed.push({ x: p.x, y: p.y, w: p.w, h }); if (p.line) lines.push([{ x: p.x, y: p.y }, { x: p.ax, y: p.ay }]);
+  });
   let sv = '', hm = ''; const af = anyFilter();
   ds.forEach(p => {
     const d = p.d, s = state(d);
