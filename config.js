@@ -51,6 +51,9 @@ window.LP_CFG = {
     { id: 'cal_req', label: 'Saab saata muutmissoovi' },
     { id: 'cal_ot', label: 'Saab ise ületunde märkida', hint: 'läheb tabelisse kooskõlastamata märkega' },
     { id: 'cal_export', label: 'Excel büroole' },
+    { sec: 'Hinnapakkumised' },
+    { id: 'offers', label: 'Näeb pakkumisi ja nende faile' },
+    { id: 'offers_edit', label: 'Lisab ja muudab pakkumisi', hint: 'uus päring, failid, arhiiv, projekti loomine' },
     { sec: 'Paigaldus ja projektid' },
     { id: 'door_save', label: 'Märgib uksi ja komponente paigaldatuks', hint: 'linnukesed, probleem, märkus' },
     { id: 'door_actual', label: 'Muudab tegelikku toodet (✎)' },
@@ -66,12 +69,13 @@ window.LP_CFG = {
     { id: 'wh', label: 'Laod (laoaadressid)' },
     { id: 'pset', label: 'Projekti seaded', hint: 'loob projekti, laeb plaani, muudab andmeid, arhiveerib' },
     { id: 'obj_edit', label: 'Muudab objektide pilte' },
-    { id: 'diary', label: 'Näeb projekti päevikut', hint: 'plaani all: vestlus, uste märkused, probleemid ja fotod' },
+    { id: 'diary', label: 'Näeb projekti päevikut', hint: 'plaani all: vestlus, uste märkused, probleemid, fotod ja projekti failid' },
+    { id: 'pfiles', label: 'Lisab ja kustutab projekti faile', hint: 'päeviku kõrval' },
     { id: 'hist', label: 'Muudatuste ajalugu ja taastamine' },
     { id: 'hist_acted', label: 'Taastab ajaloost ka akteeritud uksi' },
   ],
   // kui õiguste tabelit pole veel andmebaasis (v8 SQL käivitamata)
-  PERM_DEFAULTS: { pm: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
+  PERM_DEFAULTS: { pm: ['pfiles', 'offers', 'offers_edit', 'diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
 
   MENU: [
     { sec: 'Projekt' },
@@ -87,6 +91,7 @@ window.LP_CFG = {
     { id: 'pick', label: 'Komplekteerimine', icon: 'layers', act: 'pick', perm: ['pick', 'pick_send'] },
     { id: 'act', label: 'Akt', icon: 'doc', act: 'act', perm: 'act' },
     { id: 'move', label: 'Liiguta uksemärgiseid', icon: 'move', act: 'move', perm: 'door_move' },
+    { id: 'w3d', label: '3D seinad (korrusele)', icon: 'box', act: 'w3d', perm: 'pset' },
     { id: 'inv', label: 'Liikmed ja kutse', icon: 'userplus', act: 'inv', perm: 'members' },
     { id: 'wh', label: 'Laod', icon: 'stack', act: 'wh', perm: 'wh' },
     { id: 'hist', label: 'Ajalugu', icon: 'clock', act: 'hist', perm: 'hist' },

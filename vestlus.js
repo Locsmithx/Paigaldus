@@ -219,7 +219,7 @@ function tick() {
   S.t = setInterval(() => { if (!document.hidden && L() && L().PROFILE) poll().catch(() => { }); }, 4000);
   S.lt = setInterval(() => { if (!document.hidden && L() && L().PROFILE) rooms().then(() => { const li = S.el && S.el.isConnected && S.el.querySelector('#chList'); if (li) { li.innerHTML = listH(); bindList(); } }).catch(() => { }); }, 20000);
 }
-function boot() { rooms().catch(() => { }); tick(); const p = new URLSearchParams(location.search).get('chat'); if (p && L().openChat) { history.replaceState(null, '', location.pathname); L().openChat({ room: p }); } }
+function boot() { rooms().catch(() => { }); tick(); const sp = new URLSearchParams(location.search), pj = sp.get('project'), of = sp.get('offer'); if (pj && L().startProject) { history.replaceState(null, '', location.pathname); L().startProject(pj); return; } if (of && L().openOffers) { history.replaceState(null, '', location.pathname); L().openOffers(of); return; } const p = new URLSearchParams(location.search).get('chat'); if (p && L().openChat) { history.replaceState(null, '', location.pathname); L().openChat({ room: p }); } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.chat; if (!u || !L() || !L().openChat) return; const r = new URL(u, location.href).searchParams.get('chat'); if (r) L().openChat({ room: r }); });
 window.Chat = { open, embed, sys, boot, rooms, profile, get unread() { return S.unread; } };
 })();
