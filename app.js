@@ -11,13 +11,14 @@ const LS = {
 // ---------- ühendus (Supabase) ----------
 const SB = 'https://ccdtziknrsrrfvtrhyet.supabase.co';
 const SBKEY = 'sb_publishable_J6iscT3gH_VxO5rEpyyl9A_MsQbVrpU';
+const ACT = {}; let HOLD_BOARD = null;
 let AUTH = LS.get('auth', null), PID = LS.get('pid', ''), IDENT = LS.get('ident', null), PROFILE = null, PROJECTS = [], PROJ = null;
 const ROLE_N = (window.LP_CFG && window.LP_CFG.ROLES) || { admin: 'Administraator', pm: 'Projektijuht', installer: 'Paigaldaja', builder: 'Ehitaja', store_mgr: 'Kauplusejuhataja', store: 'Kaupluse töötaja' };
 let PERMS = new Set();
 const can = p => !!PROFILE && (PROFILE.role === 'admin' || PERMS.has(p));
 // admini eelvaade: vaata rakendust teise kasutaja/rolli silmadega (ainult lugemine, midagi ei salvestata)
 let VIEW_AS = null;
-const RO_RPC = ['chat_list', 'chat_users', 'objects_overview', 'projects_progress', 'cal_can_edit', 'cal_sees_all', 'cal_access', 'acted_doors', 'is_pm', 'is_admin', 'has_perm', 'my_role'];
+const RO_RPC = ['chat_list', 'chat_users', 'objects_overview', 'projects_progress', 'cal_can_edit', 'cal_sees_all', 'cal_access', 'acted_doors', 'is_pm', 'is_admin', 'has_perm', 'my_role', 'project_diary'];
 function guardWrite(path, opt) {
   if (!VIEW_AS) return; const m = String((opt && opt.method) || 'GET').toUpperCase(); if (m === 'GET' || m === 'HEAD') return;
   const r = path.match(/^\/rest\/v1\/rpc\/(\w+)/); if (r && RO_RPC.includes(r[1])) return;
@@ -251,17 +252,27 @@ function openNavMenu() {
   const pm = vis($('navPm'));
   const s = document.createElement('div'); s.id = 'navSheet';
   s.innerHTML = `<div class="nsh"><div class="nshg"></div><div class="nshu"><div><b>${esc(PROFILE ? PROFILE.name || '' : '')}</b><small>${esc(PROFILE ? ROLE_N[PROFILE.role] || '' : '')}</small></div><button class="x" data-x aria-label="Sulge">×</button></div>`
-    + grp('Töö', ['obj', 'all', 'sched', 'chat']) + (pm ? grp('Haldus', ['users', 'wh', 'hist', 'roles', 'dev', 'viewas']) : '') + grp('Seaded', ['theme', 'design', 'out']) + '</div>';
+    + grp('Töö', ['obj', 'all', 'tasks', 'sched', 'offers', 'chat']) + (pm ? grp('Haldus', ['users', 'wh', 'hist', 'roles', 'dev', 'viewas']) : '') + grp('Seaded', ['theme', 'design', 'out']) + '</div>';
   document.body.appendChild(s);
   s.onclick = e => { if (e.target === s || e.target.closest('[data-x]')) closeNavMenu(); };
   s.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.go; closeNavMenu(); q(k).click(); });
 }
 function setNav(v) { document.querySelectorAll('#nav [data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === v)); }
-function projCard(p) {
+const PHASE = { tulekul: 'Tulekul', toos: 'Töös', valmis: 'Valmis' };
+const canPhase = () => can('pset') || PROFILE.role === 'admin';
+function phaseSeg(p) { return `<span class="phseg" data-ph="${esc(p.id)}">${Object.entries(PHASE).map(([k, n]) => `<button data-v="${k}" class="${(p.phase || 'toos') === k ? 'on' : ''}">${n}</button>`).join('')}<input type="date" class="phdate" value="${esc(p.start_date || '')}" title="Alguse kuupäev"></span>`; }
+function bindPhase(root, after) {
+  root.querySelectorAll('.phseg').forEach(sg => { const pid = sg.dataset.ph, p = PROJECTS.find(x => x.id === pid) || PROJ || {};
+    sg.onclick = e => e.stopPropagation();
+    const save = async (ph, sd) => { try { await rpc('set_project_phase', { p: pid, ph, sd: sd || null }); [p, PROJECTS.find(x => x.id === pid), PROJ && PROJ.id === pid ? PROJ : null].forEach(x => { if (x) { x.phase = ph; x.start_date = sd || null; } }); toast('Olek: ' + PHASE[ph]); if (after) after(); } catch (er) { toast('Ei salvestunud: ' + er.message); } };
+    sg.querySelectorAll('button').forEach(b => b.onclick = () => save(b.dataset.v, sg.querySelector('.phdate').value));
+    sg.querySelector('.phdate').onchange = ev => save(p.phase || 'toos', ev.target.value); });
+}
+function projCard(p, full) {
   const g = PROG[p.id] || {}, pc = pctOf(g.comp_done || 0, g.comp || 0);
   const miss = isPM() && p.status === 'active' ? [!p.ladu && 'objektiladu', !p.offer_no && 'pakkumise nr'].filter(Boolean) : [];
   const doors = g.doors ? `${g.doors_done} / ${g.doors} ust valmis` : (p.door_count ? p.door_count + ' ust' : '');
-  return `<div class="pcard${p.status === 'archived' ? ' arch' : ''}" data-p="${esc(p.id)}"><div class="pc1"><h3>${esc(p.name)}</h3><div class="r">${esc(p.address || '')}</div><div class="r">${esc(doors)}${p.status === 'archived' ? ' · arhiveeritud' : ''}</div>${isPM() ? `<div class="r">${[p.ladu && 'ladu ' + esc(p.ladu), p.offer_no && 'pakkumine ' + esc(p.offer_no)].filter(Boolean).join(' · ')}</div>` : ''}${miss.length ? `<div class="pmiss">Puudu: ${miss.join(', ')}</div>` : ''}<div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(g.comp ? pc : null, 52)}</div>`;
+  return `<div class="pcard${p.status === 'archived' ? ' arch' : ''}" data-p="${esc(p.id)}"><div class="pc1"><h3>${esc(p.name)}</h3><div class="r">${esc(p.address || '')}</div><div class="r">${esc(doors)}${p.status === 'archived' ? ' · arhiveeritud' : ''}</div>${p.status === 'active' ? (full && canPhase() ? phaseSeg(p) : `<div class="r pcph">${PHASE[p.phase || 'toos']}${p.phase === 'tulekul' && p.start_date ? ' · algus ' + esc(new Date(p.start_date).toLocaleDateString('et-EE', { day: 'numeric', month: 'numeric' })) : ''}</div>`) : ''}${isPM() ? `<div class="r">${[p.ladu && 'ladu ' + esc(p.ladu), p.offer_no && 'pakkumine ' + esc(p.offer_no)].filter(Boolean).join(' · ')}</div>` : ''}${miss.length ? `<div class="pmiss">Puudu: ${miss.join(', ')}</div>` : ''}<div class="pbar"><i style="width:${pc || 0}%"${pc >= 100 ? ' class="ok"' : ''}></i></div></div>${ringSvg(g.comp ? pc : null, 52)}</div>`;
 }
 // Tähtpäevade tervitus avalehel (config GREETINGS: from/to 'MM-DD', img, alt)
 function greetToday(d = new Date()) {
@@ -293,22 +304,45 @@ function renderHome() {
     renderGreet();
     return;
   }
-  const o = OBJS.find(x => x.id === HOMEV.o);
-  let list = PROJECTS.filter(vis);
-  if (o) { list = list.filter(p => p.object_id === o.id); $('hCrumb').innerHTML = '<a href="#" id="hBack">Osakonnad</a> › ' + esc(o.name); $('hTitle').textContent = o.name; $('hSub').textContent = (o.sub ? o.sub + ' · ' : '') + objLabel(list.filter(p => p.status === 'active').length); }
+  const o = OBJS.find(x => x.id === HOMEV.o), full = o ? HOMEV.full || '' : 'proj';
+  if (!o || full) { if (window.Tahvel) Tahvel.stop(); }
+  let list = PROJECTS.filter(o && !full ? (p => p.status === 'active') : vis);
+  if (o) { list = list.filter(p => p.object_id === o.id); $('hCrumb').innerHTML = '<a href="#" id="hBack">Osakonnad</a> › ' + esc(o.name); $('hTitle').textContent = o.name; $('hSub').textContent = (o.sub ? o.sub + ' · ' : '') + objLabel(list.filter(p => p.status === 'active').length); if (full) $('hCrumb').innerHTML += ' › <a href="#" id="hBackO">Pealeht</a> › ' + (full === 'offers' ? 'Kõik pakkumised' : 'Kõik projektid'); }
   else { $('hCrumb').innerHTML = PROFILE.role === 'builder' ? 'Avaleht' : '<a href="#" id="hBack">Osakonnad</a> › Kõik projektid'; $('hTitle').textContent = PROFILE.role === 'builder' ? 'Projektid' : 'Kõik projektid'; $('hSub').textContent = objLabel(list.filter(p => p.status === 'active').length) + ', millele sul on ligipääs'; }
   if ($('hBack')) $('hBack').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: '' }; renderHome(); };
-  $('hPm').innerHTML = (can('pset') || isPM()) && (!o || o.manage || (can('pset') && o.access)) ? `${o ? '<button class="pmb" id="hAdd">+ Lisa projekt</button> ' : ''}<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : (isPM() ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : '');
+  if ($('hBackO')) $('hBackO').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: o.id }; renderHome(); };
+  $('hPm').innerHTML = (o ? '<button class="tbtn" id="hDocs">Dokumendid</button> ' : '') + ((can('pset') || isPM()) && (!o || o.manage || (can('pset') && o.access)) ? `${o ? '<button class="pmb" id="hAdd">+ Lisa projekt</button> ' : ''}${!o || full === 'proj' ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : ''}` : (isPM() ? `<label class="hck"><input type="checkbox" id="hArch"${arch ? ' checked' : ''}> arhiveeritud</label>` : ''));
   if ($('hAdd')) $('hAdd').onclick = () => projectForm(null, o.id);
+  if ($('hDocs')) $('hDocs').onclick = () => objDocs(o);
   if ($('hArch')) $('hArch').onchange = e => { LS.set('showArch', e.target.checked); renderHome(); };
   $('hList').className = 'plist';
   if (PROFILE.role === 'builder') { $('hList').innerHTML = list.map(p => `<div class="pcard"><h3>${esc(p.name)}</h3><div class="r">${esc(p.address || '')}</div><div class="warn" style="margin-top:8px">Ehitaja vaade (aktiivse frondi märkimine) tuleb järgmises uuenduses.</div></div>`).join('') || '<div class="sub">Sind pole veel ühegi projektiga seotud.</div>'; return; }
-  $('hList').innerHTML = list.map(projCard).join('') || `<div class="sub">${o ? 'Selle objekti all pole veel projekte.' + (can('pset') && o.access ? ' Vajuta „+ Lisa projekt“.' : '') : 'Sind pole veel ühegi projektiga seotud. Küsi projektijuhilt.'}</div>`;
+  if (o && !full) {
+    const rank = p => (p.phase === 'valmis' ? 9 : p.phase === 'tulekul' ? 1 : 0), act = ACT[o.id] || {};
+    const top = list.filter(p => p.phase !== 'valmis').sort((a, b) => rank(a) - rank(b) || (rank(a) ? String(a.start_date || '9999').localeCompare(String(b.start_date || '9999')) : String(act[b.id] || b.updated_at || '').localeCompare(String(act[a.id] || a.updated_at || ''))));
+    const nAll = PROJECTS.filter(p => p.object_id === o.id && p.status === 'active').length;
+    $('hList').innerHTML = top.slice(0, 5).map(p => projCard(p)).join('') || `<div class="sub">${'Selle objekti all pole töös ega tulekul projekte.' + (can('pset') && o.access ? ' Vajuta „+ Lisa projekt“.' : '')}</div>`;
+    $('hMore').innerHTML = `<a href="#" class="hmore" id="hAllP">Kõik projektid (${nAll}) ›</a>`;
+    $('hAllP').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: o.id, full: 'proj' }; renderHome(); };
+    if (!ACT[o.id]) rpc('projects_activity', { o: o.id }).then(r => { ACT[o.id] = Object.fromEntries((r || []).map(x => [x.project_id, x.last_at])); if (HOMEV.o === o.id && !HOMEV.full) { const hb = $('hObjTop').firstChild; HOLD_BOARD = hb; renderHome(); } }).catch(() => { ACT[o.id] = {}; });
+  } else {
+    $('hMore').innerHTML = '';
+    $('hList').innerHTML = full === 'offers' ? '' : list.map(p => projCard(p, !!o)).join('') || `<div class="sub">${o ? 'Selle objekti all pole veel projekte.' + (can('pset') && o.access ? ' Vajuta „+ Lisa projekt“.' : '') : 'Sind pole veel ühegi projektiga seotud. Küsi projektijuhilt.'}</div>`;
+    bindPhase($('hList'), () => renderHome());
+  }
   $('hList').querySelectorAll('.pcard[data-p]').forEach(c => c.onclick = () => startProject(c.dataset.p));
-  if (o && can('offers')) homeOffers(o);
-  if (o) objTop(o);
+  if (o && can('offers') && full !== 'proj') homeOffers(o, full !== 'offers');
+  if (o && !full && window.Tahvel) { if (HOLD_BOARD) { $('hObjTop').appendChild(HOLD_BOARD); HOLD_BOARD = null; } else Tahvel.render($('hObjTop'), o); }
 }
-// osakonna vaate päis: moto ja osakonna dokumendid (nt aasta roadmap), hoidla 'odocs' <osakond>/<fail>
+// osakonna dokumendid (päise nupp „Dokumendid“)
+async function objDocs(o) {
+  let docs = []; try { docs = await rest('object_docs?select=*&object_id=eq.' + encodeURIComponent(o.id) + '&order=at.desc') || []; } catch (e) { return toast('Ei saanud laadida: ' + e.message); }
+  if (can('obj_edit')) return objTopForm(o, '', docs);
+  const C = modal(`<h2>${esc(o.name)} – dokumendid</h2><div class="offs">${docs.map(d => `<div class="off"><span class="ofx">${esc((d.name.split('.').pop() || '').toUpperCase().slice(0, 4))}</span><a href="#" class="ofn obdoc" data-p="${esc(d.path)}" data-n="${esc(d.name)}">${esc(d.name)}</a><small>${new Date(d.at).toLocaleDateString('et-EE')}</small></div>`).join('') || '<div class="sub">Dokumente pole.</div>'}</div><div class="act"><button data-close>Sulge</button></div>`);
+  C.querySelectorAll('.obdoc').forEach(x => x.onclick = e => { e.preventDefault(); openODoc(x.dataset.p, x.dataset.n); });
+}
+async function openODoc(p, n) { try { const r = await sbFetch('/storage/v1/object/authenticated/odocs/' + p); const u = URL.createObjectURL(await r.blob()); const l = document.createElement('a'); l.href = u; if (/\.(pdf|png|jpe?g)$/i.test(n)) l.target = '_blank'; else l.download = n; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (e) { toast('Faili ei saanud: ' + e.message); } }
+// (vana) osakonna vaate päis: moto ja osakonna dokumendid (nt aasta roadmap), hoidla 'odocs' <osakond>/<fail>
 async function objTop(o) {
   const el = $('hObjTop'); if (!el) return; const ed = can('obj_edit');
   let motto = '', docs = [];
@@ -319,27 +353,30 @@ async function objTop(o) {
   if ($('obEdit')) $('obEdit').onclick = () => objTopForm(o, motto, docs);
 }
 function objTopForm(o, motto, docs) {
-  const C = modal(`<h2>${esc(o.name)} – moto ja dokumendid</h2>
-    <label>Moto (näha osakonna avamisel)<textarea id="obM" rows="2">${esc(motto)}</textarea></label>
-    <div class="sub" style="margin-top:10px">Dokumendid (näevad osakonna liikmed)</div>
+  const C = modal(`<h2>${esc(o.name)} – dokumendid</h2>
+    <div class="sub">Dokumendid (näevad osakonna liikmed)</div>
     <div class="offs">${docs.map(d => `<div class="off"><span class="ofx">${esc((d.name.split('.').pop() || '').toUpperCase().slice(0, 4))}</span><span class="ofn">${esc(d.name)}</span><small>${new Date(d.at).toLocaleDateString('et-EE')}</small><button class="chib" data-del="${d.id}" title="Kustuta">×</button></div>`).join('') || '<div class="ofe">Dokumente pole.</div>'}</div>
     <label class="ofdrop" style="margin-top:8px"><input type="file" id="obF" multiple hidden><b>Lisa dokument</b> – <u>vali</u> (PDF, pildid, Excel…)</label>
-    <div class="act"><button data-close>Sulge</button><button class="pmb" id="obSave">Salvesta moto</button></div>`);
-  C.querySelector('#obSave').onclick = async () => { try { await rest('rpc/set_object_motto', { method: 'POST', body: JSON.stringify({ o: o.id, m: C.querySelector('#obM').value }) }); $('dlg2').classList.remove('open'); objTop(o); toast('Salvestatud'); } catch (e) { toast('Ei salvestunud: ' + e.message); } };
+    <div class="act"><button data-close>Sulge</button></div>`);
+  C.querySelectorAll('.offs .ofn').forEach(x => { const d = docs.find(y => y.name === x.textContent); if (d) { x.style.cursor = 'pointer'; x.onclick = () => openODoc(d.path, d.name); } });
+  if (C.querySelector('#obSave')) C.querySelector('#obSave').onclick = async () => { try { await rest('rpc/set_object_motto', { method: 'POST', body: JSON.stringify({ o: o.id, m: C.querySelector('#obM').value }) }); $('dlg2').classList.remove('open'); objTop(o); toast('Salvestatud'); } catch (e) { toast('Ei salvestunud: ' + e.message); } };
   C.querySelector('#obF').onchange = async e => { let ok = 0; for (const f of e.target.files) { try { const path = o.id + '/' + Date.now() + '-' + String(f.name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_').slice(-120);
       await sbFetch('/storage/v1/object/odocs/' + path, { method: 'POST', headers: { 'content-type': f.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f });
       await rest('object_docs', { method: 'POST', body: JSON.stringify({ object_id: o.id, path, name: f.name, size: f.size, type: f.type || '', uploaded_by_name: PROFILE.name || '' }) }); ok++; } catch (er) { toast('„' + f.name + '“ ei läinud üles: ' + er.message); } }
-    if (ok) { toast(ok + ' dokumenti lisatud'); $('dlg2').classList.remove('open'); await objTop(o); const d2 = await rest('object_docs?select=*&object_id=eq.' + encodeURIComponent(o.id) + '&order=at.desc') || []; objTopForm(o, C.querySelector('#obM').value, d2); } };
-  C.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const d = docs.find(x => x.id == b.dataset.del); if (!confirm('Kustuta „' + d.name + '“?')) return; try { await sbFetch('/storage/v1/object/odocs/' + d.path, { method: 'DELETE' }); } catch (e) { } await rest('object_docs?id=eq.' + d.id, { method: 'DELETE' }); $('dlg2').classList.remove('open'); objTop(o); });
+    if (ok) { toast(ok + ' dokumenti lisatud'); const d2 = await rest('object_docs?select=*&object_id=eq.' + encodeURIComponent(o.id) + '&order=at.desc') || []; objTopForm(o, '', d2); } };
+  C.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const d = docs.find(x => x.id == b.dataset.del); if (!confirm('Kustuta „' + d.name + '“?')) return; try { await sbFetch('/storage/v1/object/odocs/' + d.path, { method: 'DELETE' }); } catch (e) { } await rest('object_docs?id=eq.' + d.id, { method: 'DELETE' }); objDocs(o); });
 }
 // osakonna vaates projektide all: selle osakonna pakkumised
-async function homeOffers(o) {
+async function homeOffers(o, short) {
   const el = $('hOffers'); if (!el) return; const ed = can('offers_edit');
   let rs = [], fc = {};
   try { rs = await rest('offers?select=id,title,client,address,project_id,updated_at,deadline,status&archived=is.false&object_id=eq.' + encodeURIComponent(o.id) + '&order=deadline.asc.nullslast,updated_at.desc') || [];
     if (rs.length) (await rest('offer_files?select=offer_id&offer_id=in.(' + rs.map(r => r.id).join(',') + ')') || []).forEach(f => { fc[f.offer_id] = (fc[f.offer_id] || 0) + 1; }); } catch (e) { return; }
   if (HOMEV.o !== o.id) return;
+  const nOf = rs.length; if (short) rs = rs.slice(0, 5);
   el.innerHTML = `<div class="hosec"><h2>Pakkumised</h2><span class="sp"></span>${ed ? '<button class="pmb" id="hOfNew">+ Uus päring</button>' : ''}</div><div class="plist">${rs.map(r => `<div class="pcard ofc" data-of="${r.id}"><div class="pc1"><h3>${esc(r.title)}</h3><div class="r">${esc([r.client, r.address].filter(Boolean).join(' · ') || '–')}</div><div class="r">${fc[r.id] ? fc[r.id] + ' faili' : 'faile pole'}${r.project_id ? ' · <span class="ofp">Projekt</span>' : ''}</div>${window.Offers ? `<div class="r"><i class="ofst st-${esc(r.status || 'paring')}">${Offers.STAT[r.status || 'paring']}</i>${r.deadline ? ` <span class="ofdl${Offers.dueCls(r)}">⏱ ${esc(Offers.dueTxt(r))}</span>` : ''}</div>` : ''}</div></div>`).join('') || '<div class="sub">Selle osakonna all pole aktiivseid pakkumisi.</div>'}</div>`;
+  if (short && nOf) el.insertAdjacentHTML('beforeend', `<a href="#" class="hmore" id="hAllO">Kõik pakkumised (${nOf}) ›</a>`);
+  if ($('hAllO')) $('hAllO').onclick = e => { e.preventDefault(); HOMEV = { v: 'obj', o: o.id, full: 'offers' }; renderHome(); };
   el.querySelectorAll('[data-of]').forEach(c => c.onclick = () => openOffers(c.dataset.of));
   if ($('hOfNew')) $('hOfNew').onclick = () => { openOffers(); if (window.Offers) window.Offers.newOffer(o.id); };
 }
@@ -392,6 +429,7 @@ document.querySelectorAll('#nav [data-nav]').forEach(a => a.onclick = e => {
   else if (v === 'offers') openOffers();
   else if (v === 'dev') openDev();
   else if (v === 'chat') openChat();
+  else if (v === 'tasks') { if (window.Tahvel) Tahvel.myTasks(); }
   else if (v === 'viewas') viewAsForm();
   else if (v === 'theme') toggleDark();
   else if (v === 'design') designForm();
@@ -424,7 +462,7 @@ async function startProject(pid) {
   Object.keys(imgUrls).forEach(k => delete imgUrls[k]);
   const s = LS.get(skey(), { ST: {}, PEND: {}, SEQ: 0 }); ST = s.ST; PEND = s.PEND; SEQ = s.SEQ; SRV = s.SRV || JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(ST).filter(([k]) => !PEND[k]))));
   byId = Object.fromEntries(P.doors.map(d => [d.id, d]));
-  screen('app'); if (!(history.state && (history.state.lpproj || history.state.lpcard))) history.pushState({ lpproj: 1 }, ''); $('title').textContent = PROJ.name || P.name; $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
+  screen('app'); if (!(history.state && (history.state.lpproj || history.state.lpcard))) history.pushState({ lpproj: 1 }, ''); $('title').textContent = PROJ.name || P.name; if ($('phPhase')) { $('phPhase').innerHTML = PROJ.status === 'active' ? (canPhase() ? phaseSeg(PROJ) : `<span class="pcph">${PHASE[PROJ.phase || 'toos']}</span>`) : ''; bindPhase($('phPhase')); } $('uName').textContent = me() + ' · ' + (ROLE_N[PROFILE.role] || '');
   $('floors').innerHTML = ''; P.floors.forEach(f => { const b = document.createElement('button'); b.textContent = shortFloor(f.n); b.title = f.n; b.dataset.k = f.k; b.onclick = () => { cur = f.k; render(); }; $('floors').appendChild(b); });
   $('bFrontSet').style.display = can('front_set') ? '' : 'none'; MOVE_MODE = false; document.body.classList.remove('movemode');
   { const mi = [can('act') && ['mAct', '🧾 Akt (kuuakt)', () => actForm()], can('members') && ['mInv', '✉ Kutsu kasutaja', () => inviteForm(PID)], can('members') && ['mUsers', '👥 Kasutajad', () => usersForm()], can('pset') && ['mPset', '⚙ Projekti seaded', () => projectForm(PROJ)], can('wh') && ['mWh', '🏬 Laod', () => warehousesForm()], can('door_move') && ['mMove', '✥ Liiguta uksemärgiseid', () => toggleMove()]].filter(Boolean);
@@ -530,6 +568,7 @@ const PROJECT_ACTIONS = {
   move: () => toggleMove(),
   front: () => { if (can('front_set')) toggleFrontMode(); else { F.has('front') ? F.delete('front') : F.add('front'); applyF(); } },
   cal: () => $('bCal').click(), tab: () => $('bTab').click(), pick: () => $('bPick').click(),
+  w3d: () => { if (window.Ruum3D) Ruum3D.upload(); else toast('3D moodul ei laadinud'); },
   hist: () => historyForm(PID), act: () => actForm(), inv: () => inviteForm(PID), wh: () => warehousesForm(), pset: () => projectForm(PROJ),
   sched: async () => { const oid = (PROJ && PROJ.object_id) || ''; if ($('dlg').classList.contains('open')) closeCard(); clearInterval(syncTimer); P = null; FRONT_MODE = false; await showHome(false); openSched(oid); },
   users: () => usersForm(), theme: () => toggleDark(), design: () => designForm(), home: () => goHome(), out: () => logout(),

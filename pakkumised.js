@@ -33,7 +33,37 @@
   }
   // telefon allkirjast (Eesti numbrid)
   const phoneOf = t => { const x = String(t).match(/(\+372[\s-]?)?\b5\d(?:[\s-]?\d){5,6}\b/); return x ? x[0].trim() : ''; };
-  const cleanSubj = s => String(s).replace(/^((re|fw|fwd|vs|edasi)\s*:\s*)+/i, '').trim();
+  // edastatud kiri: otsi tekstist algse saatja plokk (From:/Saatja:/Kellelt:); oma firma aadressid jäetakse vahele
+  const INTERNAL = /@(lukuexpert\.ee|headsolutions\.ee|luku-expert\.ee)$/i;
+  function origin(p) {
+    const t = p.text || '', re = /^[ \t>*]*(?:From|Saatja|Kellelt|Lähetaja|Отправитель|От)\s*:\s*(.+)$/gim; let m, hits = [];
+    while ((m = re.exec(t))) { const line = m[1].replace(/\*/g, '').trim(), em = (line.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0] || '', nm = line.replace(/[<\[(]?(mailto:)?[\w.+-]+@[\w.-]+[>\])]?/g, '').replace(/["']/g, '').trim();
+      hits.push({ name: nm, address: em, at: m.index }); }
+    const ext = hits.filter(h => h.address && !INTERNAL.test(h.address));
+    const h = ext.length ? ext[ext.length - 1] : null;      // kõige sügavam (algne) väline saatja
+    if (!h && p.from.address && !INTERNAL.test(p.from.address)) return { name: p.from.name || '', address: p.from.address, block: t, subject: p.subject };
+    if (!h) return { name: '', address: '', block: '', subject: p.subject };
+    const block = t.slice(h.at), subj = (block.match(/^[ \t>*]*(?:Subject|Teema|Тема)\s*:\s*(.+)$/im) || [])[1];
+    return { name: h.name, address: h.address, block, subject: subj ? subj.replace(/\*/g, '').trim() : p.subject };
+  }
+  // lähteinfo kirja tekstist: aadress, tähtaeg, tellija, hange, kestus, lingid, mahud
+  const infoOf = I => ({ rows: I.rows || [], links: I.links || [], maht: I.maht || [] });
+  function extractInfo(text) {
+    const t = String(text || '').replace(/\r/g, ''), one = t.replace(/\s+/g, ' '), I = { rows: [], links: [], maht: [] };
+    const g = (re) => { const m = one.match(re); return m ? m[1].trim().replace(/[.,;]+$/, '') : ''; };
+    I.address = g(/(?:asub aadressil|aadressil|objekti aadress|aadress)\s*:?\s*([^.;]{5,120}?)(?:,? ja tellija|\.\s|;|$)/i);
+    const d = one.match(/(?:hiljemalt|tähtaeg|tähtajaks|esitada|saata|oodatakse)[^0-9]{0,40}(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})/i);
+    if (d) I.deadline = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`;
+    const tell = g(/tellija(?:\s+on|\s*:)\s*([^.,;]{3,80})/i); if (tell) I.rows.push(['Tellija', tell]);
+    const hn = g(/(?:riigihankel|hankel|hange)\s*[„"«]([^“"»]{3,120})[“"»]/i), vn = g(/viitenumber\s*:?\s*(\d{4,})/i);
+    if (hn || vn) I.rows.push(['Hange', [hn, vn ? 'viitenr ' + vn : ''].filter(Boolean).join(' · ')]);
+    const k = g(/(?:tööde|ehitustööde)?\s*kestus\s*(?:on|:)\s*([^.;]{2,40})/i); if (k) I.rows.push(['Ehituse kestus', k]);
+    (t.match(/https?:\/\/[^\s<>\]\)"]+/g) || []).forEach(u => { u = u.replace(/[.,;]+$/, ''); if (!/\.(png|jpe?g|gif)(\?|$)/i.test(u) && !/lukuexpert|headsolutions|krc\.ee\/?$|safelinks|aka\.ms/i.test(u) && !I.links.includes(u)) I.links.push(u); });
+    const ls = t.split('\n').map(x => x.trim()).filter(Boolean);
+    for (let i = 0; i + 1 < ls.length; i++) { if (/^\d{1,5}$/.test(ls[i + 1]) && !/^\d/.test(ls[i]) && ls[i].length < 90 && !/^(tel|mob|\+)/i.test(ls[i])) { I.maht.push([ls[i], ls[i + 1]]); i++; } }
+    return I;
+  }
+  const cleanSubj = s => String(s).replace(/^((re|fw|fwd|vs|ed|edasi|vast)\s*:\s*)+/i, '').trim();
 
   async function load() {
     S.list = await L().rest('offers?select=*&order=updated_at.desc') || [];
@@ -77,6 +107,7 @@
         ${o.project_id ? `<div><label>Projekt</label><div><a href="#" id="ofGoP">Ava projekt</a></div></div>` : ''}
       </div>
       ${o.notes ? `<div class="ofnote">${esc(o.notes)}</div>` : ''}
+      ${infoH(o, ed)}
       <div id="ofMs"></div>
       <h3>Failid</h3>
       ${ed ? '<label class="ofdrop" id="ofDrop"><input type="file" id="ofIn" multiple hidden><b>Lohista failid siia</b> või <u>vali arvutist</u><small>plaanid, spetsifikatsioonid, Excelid, PDF-id, pildid… E-kiri (.eml) võetakse lahti: manused eraldi failideks, tekst „Kirjad“ alla.</small></label>' : ''}
@@ -95,14 +126,37 @@
       ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
       drop.addEventListener('drop', e => upload(o, [...e.dataTransfer.files]));
     }
+    if (d.querySelector('#ofInfoE')) d.querySelector('#ofInfoE').onclick = () => infoForm(o);
     if (d.querySelector('#ofGoP')) d.querySelector('#ofGoP').onclick = e => { e.preventDefault(); if (window.LP.startProject) window.LP.startProject(o.project_id); };
     files(o); mails(o);
+  }
+  function infoH(o, ed) {
+    const I = o.info || {}, rows = I.rows || [], links = I.links || [], maht = I.maht || [];
+    if (!rows.length && !links.length && !maht.length && !ed) return '';
+    return `<div class="ofinfo"><div class="ofinh"><h3>Lähteinfo</h3><span class="sp"></span>${ed ? '<button id="ofInfoE">Muuda</button>' : ''}</div>
+      ${rows.length ? `<div class="ofgrid">${rows.map(([k, v]) => `<div><label>${esc(k)}</label><div>${esc(v)}</div></div>`).join('')}</div>` : ''}
+      ${links.length ? `<div class="oflinks"><label>Dokumendid / lingid</label>${links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//, '').slice(0, 70))}${u.length > 77 ? '…' : ''}</a>`).join('')}</div>` : ''}
+      ${maht.length ? `<table class="ofmaht"><thead><tr><th>Maht</th><th>tk</th></tr></thead><tbody>${maht.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${!rows.length && !links.length && !maht.length ? '<div class="ofe">Lähteinfo tuleb e-kirjast (tellija, hange, lingid, mahud) või lisa ise „Muuda“ alt.</div>' : ''}</div>`;
+  }
+  function infoForm(o) {
+    const I = o.info || {}, txt = a => (a || []).map(r => r.join(' | ')).join('\n');
+    const C = L().modal(`<h2>Lähteinfo</h2><div class="sub">Üks rida = üks kirje, kujul „nimetus | väärtus“.</div>
+      <label>Andmed (tellija, hange, kestus…)<textarea id="oiR" rows="4">${esc(txt(I.rows))}</textarea></label>
+      <label>Lingid (üks rea kohta)<textarea id="oiL" rows="3">${esc((I.links || []).join('\n'))}</textarea></label>
+      <label>Mahud („nimetus | tk“)<textarea id="oiM" rows="6">${esc(txt(I.maht))}</textarea></label>
+      <div class="act"><button data-close>Tühista</button><button class="pmb" id="oiS">Salvesta</button></div>`);
+    const pr = v => v.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0]).map(x => [x[0], x.slice(1).join(' | ')]);
+    C.querySelector('#oiS').onclick = async () => { const info = { rows: pr(C.querySelector('#oiR').value), links: C.querySelector('#oiL').value.split('\n').map(x => x.trim()).filter(Boolean), maht: pr(C.querySelector('#oiM').value) };
+      try { await L().rest('offers?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify({ info, updated_at: new Date().toISOString() }) }); o.info = info; document.getElementById('dlg2').classList.remove('open'); detail(o); } catch (e) { L().toast('Ei salvestunud: ' + e.message); } };
   }
   async function mails(o) {
     const box = S.host.querySelector('#ofMs'); if (!box) return;
     let ms = []; try { ms = await L().rest('offer_mails?select=*&offer_id=eq.' + o.id + '&order=sent_at.desc.nullslast') || []; } catch (e) { return; }
     if (!ms.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<h3>Kirjad</h3>' + ms.map(m => `<details class="ofmail"><summary><b>${esc(m.subject || '(teemata)')}</b><small>${esc(m.from_name || m.from_email || '')}${m.sent_at ? ' · ' + fmt(m.sent_at) : ''}</small></summary><div class="ofmb">${m.from_email ? `<div class="ofmh">${esc(m.from_name || '')} &lt;<a href="mailto:${esc(m.from_email)}">${esc(m.from_email)}</a>&gt;</div>` : ''}<div class="ofmt">${esc(m.body || '')}</div></div></details>`).join('');
+    box.innerHTML = '<h3>Kirjad</h3>' + ms.map((m, i) => `<details class="ofmail"><summary><b>${esc(m.subject || '(teemata)')}</b><small>${esc(m.from_name || m.from_email || '')}${m.sent_at ? ' · ' + fmt(m.sent_at) : ''}</small></summary><div class="ofmb">${m.from_email ? `<div class="ofmh">${esc(m.from_name || '')} &lt;<a href="mailto:${esc(m.from_email)}">${esc(m.from_email)}</a>&gt;</div>` : ''}<div class="ofmt">${esc(m.body || '')}</div><div class="ofma">${m.file_path ? `<button data-oeml="${i}">Ava Outlookis (.eml)</button>` : ''}<button data-osrch="${i}">Otsi Outlooki postkastist</button></div></div></details>`).join('');
+    box.querySelectorAll('[data-oeml]').forEach(b => b.onclick = async () => { const x = ms[+b.dataset.oeml]; try { const r = await L().sbFetch('/storage/v1/object/authenticated/offers/' + x.file_path); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()), a = document.createElement('a'); a.href = u; a.download = (x.file_path.split('/').pop() || 'kiri.eml').replace(/^\d+_/, ''); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); L().toast('Kiri laeti alla – ava fail, see avaneb Outlookis'); } catch (e) { L().toast('Kirja faili ei saanud: ' + e.message); } });
+    box.querySelectorAll('[data-osrch]').forEach(b => b.onclick = async () => { const x = ms[+b.dataset.osrch], t = cleanSubj(x.subject || ''); try { await navigator.clipboard.writeText(t); } catch (e) { } window.open('https://outlook.office.com/mail/', '_blank', 'noopener'); L().toast('Teema kopeeritud – kleebi Outlooki otsingusse (Ctrl+V)'); });
   }
   async function files(o) {
     const box = S.host.querySelector('#ofFs'); if (!box) return;
@@ -142,6 +196,9 @@
   async function addEml(o, file, parsed) {
     const m = parsed || await parseEml(file);
     const path = await attach(o, file, file.name, 'upload');
+    if (!parsed && o.title) { try { const I = extractInfo(origin(m).block || m.text), cur = o.info || {}; const inf = { rows: (cur.rows && cur.rows.length) ? cur.rows : I.rows, links: [...new Set([...(cur.links || []), ...I.links])], maht: (cur.maht && cur.maht.length) ? cur.maht : I.maht };
+      const patch = { info: inf }; if (!o.address && I.address) patch.address = I.address; if (!o.deadline && I.deadline) patch.deadline = I.deadline;
+      await L().rest('offers?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify(patch) }); Object.assign(o, patch); } catch (e) { } }
     let n = 1;
     for (const a of m.atts) { const nm = a.filename || ('manus.' + ((a.mimeType || '').split('/')[1] || 'bin')); await attach(o, new Blob([a.content], { type: a.mimeType || 'application/octet-stream' }), nm, 'eml'); n++; }
     await L().rest('offer_mails', { method: 'POST', body: JSON.stringify({ offer_id: o.id, from_name: m.from.name || '', from_email: m.from.address || '', subject: m.subject, sent_at: m.date ? new Date(m.date).toISOString() : null, body: m.text.slice(0, 20000), file_path: path, added_by_name: L().PROFILE.name || '' }) });
@@ -155,25 +212,29 @@
   }
   function form(o, pre) {
     const objs = L().OBJS, x = o || pre || {};
-    const m = L().modal(`<h2>${o ? 'Muuda päringut' : 'Uus päring'}</h2>
+    const m = L().modal(`<div class="ofform"><h2>${o ? 'Muuda päringut' : 'Uus päring'}</h2>
       ${o ? '' : '<label class="ofdrop ofeml" id="ofEmlL"><input type="file" id="ofEml" accept=".eml,message/rfc822" hidden><b>Täida e-kirjast</b> – lohista siia päringu kiri (.eml) või <u>vali</u><small>teema → objekt, saatja → kontakt; manused lähevad pakkumise alla</small></label>'}
       <label>Objekt / päringu nimi *<input id="ofT" value="${esc(x.title || '')}" placeholder="nt Tüve 6 korterelamu"></label>
-      <label>Osakond<select id="ofO"><option value="">–</option>${objs.map(b => `<option value="${esc(b.id)}"${b.id === x.object_id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
-      <label>Klient (tellija / peatöövõtja)<input id="ofC" value="${esc(x.client || '')}"></label>
+
+      <div class="ofrow3"><label>Klient (tellija / peatöövõtja)<input id="ofC" value="${esc(x.client || '')}"></label>
       <label>Objekti aadress<input id="ofA" value="${esc(x.address || '')}"></label>
+<label>Osakond<select id="ofO"><option value="">–</option>${objs.map(b => `<option value="${esc(b.id)}"${b.id === x.object_id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label></div>
       <div class="ofrow3"><label>Kontaktisik<input id="ofCn" value="${esc(x.contact_name || '')}"></label><label>Telefon<input id="ofCp" value="${esc(x.contact_phone || '')}"></label><label>E-post<input id="ofCe" value="${esc(x.contact_email || '')}"></label></div>
       <div class="ofrow3"><label>Tähtaeg<input type="date" id="ofDl" value="${esc(x.deadline || '')}"></label><label>Staatus<select id="ofSs">${Object.entries(STAT).map(([k, v]) => `<option value="${k}"${(x.status || 'paring') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label><label>Directo pakkumise nr<input id="ofDn" value="${esc(x.directo_nr || '')}"></label></div>
       <div class="ofrow3"><label>Summa (€, km-ta)<input type="number" step="1" id="ofAm" value="${esc(x.amount ?? '')}"></label><label>Kate %<input type="number" step="0.1" id="ofMg" value="${esc(x.margin ?? '')}"></label><label>Kaotuse põhjus<input id="ofLr" value="${esc(x.lost_reason || '')}" placeholder="kui kaotatud"></label></div>
       <label>Märkmed<textarea id="ofN" rows="3">${esc(x.notes || '')}</textarea></label>
-      <div class="act"><button data-close>Tühista</button><button class="pmb" id="ofSave">Salvesta</button></div>`);
+      <div class="act"><button data-close>Tühista</button><button class="pmb" id="ofSave">Salvesta</button></div></div>`);
     const $ = id => m.querySelector('#' + id); let EML = null;
     const fillEml = async f => { if (!f) return; try { const p = await parseEml(f); EML = { f, p };
-        if (!$('ofT').value) $('ofT').value = cleanSubj(p.subject);
-        if (!$('ofCn').value) $('ofCn').value = p.from.name || ''; if (!$('ofCe').value) $('ofCe').value = p.from.address || '';
-        if (!$('ofCp').value) $('ofCp').value = phoneOf(p.text);
-        const co = (p.text.match(/^[^\n]{2,60}\s(OÜ|AS|MTÜ|SA|UÜ)\s*$/m) || [])[0]; if (!$('ofC').value && co) $('ofC').value = co.trim();
-        const dom = (p.from.address || '').split('@')[1] || ''; if (!$('ofC').value && dom && !/gmail|hot|outlook|yahoo|mail\.ee|online\.ee|neti/i.test(dom)) $('ofC').value = dom.split('.')[0].replace(/^./, c => c.toUpperCase());
-        $('ofEmlL').innerHTML = `<b>✓ ${esc(p.subject || f.name)}</b><small>${esc(p.from.name || p.from.address || '')} · ${p.atts.length} manust – lisatakse pärast salvestamist</small>`;
+        const o = origin(p);
+        if (!$('ofT').value) $('ofT').value = cleanSubj(o.subject);
+        if (!$('ofCn').value) $('ofCn').value = o.name; if (!$('ofCe').value) $('ofCe').value = o.address;
+        if (!$('ofCp').value) $('ofCp').value = o.block ? phoneOf(o.block.replace(/\+?372[\s-]?43\s?51\s?155/g, '')) : '';
+        const co = (o.block.match(/^[^\n]{2,60}\s(OÜ|AS|MTÜ|SA|UÜ)\s*$/m) || [])[0]; if (!$('ofC').value && co && !/luku-?expert|head solutions/i.test(co)) $('ofC').value = co.trim();
+        const dom = (o.address || '').split('@')[1] || ''; if (!$('ofC').value && dom && !/gmail|hot|outlook|yahoo|mail\.ee|online\.ee|neti/i.test(dom)) $('ofC').value = dom.split('.')[0].replace(/^./, c => c.toUpperCase());
+        p.fwdBy = INTERNAL.test(p.from.address || '') ? (p.from.name || p.from.address) : '';
+        p.info = extractInfo(o.block || p.text); if (!$('ofA').value && p.info.address) $('ofA').value = p.info.address; if (!$('ofDl').value && p.info.deadline) $('ofDl').value = p.info.deadline;
+        $('ofEmlL').innerHTML = `<b>✓ ${esc(p.subject || f.name)}</b><small>${o.name || o.address ? 'Päringu esitaja: ' + esc(o.name || o.address) : 'Välist saatjat ei leitud – täida kontakt käsitsi'}${p.fwdBy ? ' · edastas ' + esc(p.fwdBy) : ''} · ${p.atts.length} manust – lisatakse pärast salvestamist</small>`;
       } catch (e) { L().toast('Kirja ei saanud lugeda: ' + e.message); } };
     if ($('ofEml')) { const dl = $('ofEmlL'); $('ofEml').onchange = e => fillEml(e.target.files[0]);
       ['dragenter', 'dragover'].forEach(t => dl.addEventListener(t, e => { e.preventDefault(); dl.classList.add('over'); }));
@@ -184,7 +245,7 @@
       if (!row.title) return L().toast('Lisa objekti nimi');
       try {
         if (o) await L().rest('offers?id=eq.' + o.id, { method: 'PATCH', body: JSON.stringify(row) });
-        else { const r = await L().rest('offers', { method: 'POST', prefer: 'return=representation', body: JSON.stringify({ ...row, created_by_name: L().PROFILE.name || '' }) }); S.sel = r && r[0] && r[0].id;
+        else { const r = await L().rest('offers', { method: 'POST', prefer: 'return=representation', body: JSON.stringify({ ...row, info: EML && EML.p.info ? infoOf(EML.p.info) : {}, created_by_name: L().PROFILE.name || '' }) }); S.sel = r && r[0] && r[0].id;
           if (EML && S.sel) { try { await addEml({ id: S.sel }, EML.f, EML.p); } catch (e) { L().toast('Kirja manuseid ei saanud lisada: ' + e.message); } } }
         document.getElementById('dlg2').classList.remove('open'); await open(S.host, S.sel);
       } catch (e) { L().toast('Ei salvestunud: ' + e.message); }
@@ -197,5 +258,5 @@
   // teised moodulid (nt kliendipakkumise Excel) saavad faili pakkumise alla salvestada
   async function saveFile(offerId, blob, name) { const o = S.list.find(x => x.id === offerId) || { id: offerId }; await attach(o, blob, name, 'pastakas'); }
   async function newOffer(objId) { const w = () => S.host ? form(null, { object_id: objId }) : setTimeout(w, 100); setTimeout(w, 150); }
-  window.Offers = { open, saveFile, newOffer, STAT, dueCls, dueTxt };
+  window.Offers = { open, saveFile, newOffer, STAT, dueCls, dueTxt, _x: { extractInfo, origin } };
 })();

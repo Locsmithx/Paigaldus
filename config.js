@@ -51,6 +51,8 @@ window.LP_CFG = {
     { id: 'cal_req', label: 'Saab saata muutmissoovi' },
     { id: 'cal_ot', label: 'Saab ise ületunde märkida', hint: 'läheb tabelisse kooskõlastamata märkega' },
     { id: 'cal_export', label: 'Excel büroole' },
+    { sec: 'Ülesanded ja tahvel' },
+    { id: 'task_team', label: 'Loob tiimi ülesandeid ja määrab lahendajaid', hint: 'ka vestluse sõnumist; kustutab tahvlilt teiste joonistusi ja tühjendab tahvli. Isiklikke ülesandeid saavad kõik teha.' },
     { sec: 'Hinnapakkumised' },
     { id: 'offers', label: 'Näeb pakkumisi ja nende faile' },
     { id: 'offers_edit', label: 'Lisab ja muudab pakkumisi', hint: 'uus päring, failid, arhiiv, projekti loomine' },
@@ -75,7 +77,7 @@ window.LP_CFG = {
     { id: 'hist_acted', label: 'Taastab ajaloost ka akteeritud uksi' },
   ],
   // kui õiguste tabelit pole veel andmebaasis (v8 SQL käivitamata)
-  PERM_DEFAULTS: { pm: ['pfiles', 'offers', 'offers_edit', 'diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
+  PERM_DEFAULTS: { pm: ['task_team', 'pfiles', 'offers', 'offers_edit', 'diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all', 'hist', 'door_save', 'door_actual', 'photo_add', 'photo_del', 'door_move', 'front_set', 'pick', 'pick_send', 'act', 'members', 'access_decide', 'wh', 'pset'], builder: ['front_set'], store_mgr: ['task_team', 'diary', 'cal_view', 'cal_all', 'cal_edit', 'cal_req', 'cal_ot', 'cal_export', 'cal_ev_all'], store: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_all', 'cal_ev_own'], installer: ['diary', 'cal_view', 'cal_req', 'cal_ot', 'cal_ev_own', 'door_save', 'door_actual', 'photo_add', 'pick'] },
 
   MENU: [
     { sec: 'Projekt' },
